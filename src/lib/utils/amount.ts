@@ -12,6 +12,7 @@ export function parseAmount(raw: string | null | undefined): ParsedAmount {
   const plain =
     /^\d+$/.test(text) ? text
     : /^\d+[.,]\d{1,2}$/.test(text) ? text.replace(",", ".")
+    : /^0\d*[.,]\d{3}/.test(text) ? null // "0.500" is not five hundred
     : /^\d{1,3}(?:[.]\d{3})+(?:,\d{1,2})?$/.test(text) ? text.replaceAll(".", "").replace(",", ".")
     : /^\d{1,3}(?:[,]\d{3})+(?:\.\d{1,2})?$/.test(text) ? text.replaceAll(",", "")
     : null;

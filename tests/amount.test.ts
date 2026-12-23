@@ -8,7 +8,7 @@ describe("parseAmount", () => {
     ["24 ευρώ", 24], ["1.234,50", 1234.5], ["1,234.50", 1234.5], ["1.200", 1200], [" 8 ", 8], ["", null], ["  ", null],
   ])("reads %j as %j", (raw, value) => expect(parseAmount(raw)).toEqual({ ok: true, value }));
 
-  it.each(["15-20", "-5", "abc", "about 20", "1.2.3", "12,,5", "€", "10/20"])("refuses %j instead of guessing", (raw) =>
+  it.each(["15-20", "-5", "abc", "about 20", "1.2.3", "12,,5", "€", "10/20", "0.500"])("refuses %j instead of guessing", (raw) =>
     expect(parseAmount(raw)).toEqual({ ok: false }),
   );
 

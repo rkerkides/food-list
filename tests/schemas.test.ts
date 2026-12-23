@@ -63,6 +63,12 @@ describe("typed text", () => {
   const visit = (extra: object) => visitSchema.safeParse({ placeId: "plc_1", visitedAt: "2026-01-10", ...extra });
   const message = (result: { success: boolean; error?: { issues: { message: string }[] } }) => result.error?.issues[0]?.message;
 
+  it("reads ratings and coordinates typed with a decimal comma", () => {
+    const parsed = updatePlaceSchema.parse({ publicRating: "4,6", latitude: "35,166", longitude: "33.36" });
+    expect(parsed).toMatchObject({ publicRating: 4.6, latitude: 35.166, longitude: 33.36 });
+    expect(updatePlaceSchema.safeParse({ publicRating: "4,6,1" }).success).toBe(false);
+  });
+
   it("reads a decimal comma and refuses text that is not one number", () => {
     expect(visit({ spendPerPerson: "12,50" }).data?.spendPerPerson).toBe(12.5);
     expect(message(visit({ spendPerPerson: "12-15" }))).toMatch(/^Spend per person needs a single amount/);

@@ -31,6 +31,7 @@ import {
 } from "@/lib/services/places";
 import { validateCuisines, validatePlaceCuisines } from "@/lib/services/cuisines";
 import { resolveEditablePlace } from "@/lib/services/sharing";
+import type { DuplicateMatch } from "@/lib/domain/place-merge";
 import { enqueueLinkedVenueForReview, reviewVenueLink, submitVenueLink } from "@/lib/services/venue-link-submissions";
 import { completeVenueReview, dismissVenueReviewContradiction, type VenueReviewDetails } from "@/lib/services/venue-review";
 
@@ -52,7 +53,7 @@ export async function enqueueLinkedVenueForReviewAction(placeId: string): Promis
     revalidatePath("/profile/review-queue");
     return { ok: true };
   }
-  return { ok: false, error: result.status === "already_queued" ? "This venue is already in the review queue." : result.status === "no_link" ? "This venue has no Google Maps link." : "That venue could not be found." };
+  return { ok: false, error: result.status === "already_queued" ? "This venue is already in the review queue." : result.status === "forbidden" ? "Only the person who saved this place can change it." : result.status === "no_link" ? "This venue has no Google Maps link." : "That venue could not be found." };
 }
 
 export async function reviewVenueLinkAction(id: string, status: VenueLinkSubmissionStatus, reviewNote: string | null) {
@@ -168,9 +169,7 @@ export async function addPlaceAction(input: AddPlaceForm): Promise<AddPlaceResul
         reason:
           outcome.status === "already_saved"
             ? "It is already in your list"
-            : outcome.duplicate.reason === "same_name_nearby"
-              ? "Same name, very close by"
-              : "Same name in the same city",
+            : duplicateReason(outcome.duplicate.reason),
       },
     };
   } catch (error) {
@@ -205,9 +204,7 @@ export async function createManualPlaceAction(input: ManualPlaceForm): Promise<A
       placeId: outcome.duplicate.place.id,
       name: outcome.duplicate.place.name,
       reason:
-        outcome.duplicate.reason === "same_name_nearby"
-          ? "Same name, very close by"
-          : "Same name in the same city",
+        duplicateReason(outcome.duplicate.reason),
     },
   };
 }
@@ -319,4 +316,17 @@ export async function refreshPlaceAction(placeId: string): Promise<RefreshAction
     changed: outcome.changed,
     preserved: outcome.preserved,
   };
+}
+
+function duplicateReason(reason: DuplicateMatch["reason"]): string {
+  switch (reason) {
+    case "provider_id":
+      return "It is the same venue";
+    case "same_name_nearby":
+      return "Same name, very close by";
+    case "same_name_address":
+      return "Same name in the same city";
+    case "same_name_only":
+      return "Same name, and no city to tell them apart";
+  }
 }

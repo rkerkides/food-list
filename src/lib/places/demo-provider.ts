@@ -1,4 +1,4 @@
-import { normalizeName } from "@/lib/utils/ids";
+import { foldText } from "@/lib/utils/text";
 import type { PlaceSearchResult } from "@/lib/domain/types";
 import { DEMO_PLACES } from "./demo-data";
 import { PlaceProviderError, type PlaceProvider, type PlaceSearchQuery } from "./types";
@@ -18,7 +18,7 @@ export class DemoPlaceProvider implements PlaceProvider {
     await this.simulateLatency();
     this.simulateFailure();
 
-    const tokens = normalizeName(query.text)
+    const tokens = foldText(query.text)
       .split(" ")
       .filter((token) => token.length > 0);
 
@@ -57,12 +57,12 @@ export class DemoPlaceProvider implements PlaceProvider {
 }
 
 function scorePlace(place: PlaceSearchResult, tokens: string[]): number {
-  const name = normalizeName(place.name);
-  const cuisines = place.cuisines.map(normalizeName).join(" ");
-  const area = normalizeName(place.area ?? "");
-  const city = normalizeName(place.city ?? "");
-  const category = normalizeName(place.category);
-  const address = normalizeName(place.address ?? "");
+  const name = foldText(place.name);
+  const cuisines = place.cuisines.map(foldText).join(" ");
+  const area = foldText(place.area ?? "");
+  const city = foldText(place.city ?? "");
+  const category = foldText(place.category);
+  const address = foldText(place.address ?? "");
 
   let score = 0;
   for (const token of tokens) {

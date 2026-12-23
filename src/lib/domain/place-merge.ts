@@ -1,6 +1,6 @@
 import { deriveProviderBudget } from "./budget";
 import { distanceKm, hasCoordinates } from "./geo";
-import { normalizeName } from "@/lib/utils/ids";
+import { foldText } from "@/lib/utils/text";
 import type { Place, PlaceSearchResult } from "./types";
 
 /**
@@ -97,6 +97,8 @@ export function mergeExternalPlaceData(
   values.externalFetchedAt = now.toISOString();
   values.externalMeta = {
     ...previousMeta,
+    // Hours are read from the provider's original text, so it must move with the refresh.
+    ...(incoming.externalMeta ?? {}),
     providerSnapshot,
     previousSnapshot: options.mode === "refresh" ? previousMeta.providerSnapshot ?? null : undefined,
   };
@@ -162,7 +164,7 @@ export function findDuplicate(
   },
   existing: Place[],
 ): DuplicateMatch | null {
-  const normalisedName = normalizeName(candidate.name);
+  const name = foldText(candidate.name);
 
   for (const place of existing) {
     if (
@@ -177,7 +179,7 @@ export function findDuplicate(
 
   let possible: DuplicateMatch | null = null;
   for (const place of existing) {
-    if (normalizeName(place.name) !== normalisedName) continue;
+    if (!name || foldText(place.name) !== name) continue;
 
     const distance = metresBetween(candidate, place);
     if (distance !== null && distance <= 250) {

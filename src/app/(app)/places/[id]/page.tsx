@@ -230,7 +230,7 @@ export default async function PlaceDetailPage({
             </div>
           </header>
 
-          <VenueReviewContradictions placeId={place.id} contradictions={contradictions} />
+          {canEdit ? <VenueReviewContradictions placeId={place.id} contradictions={contradictions} /> : null}
 
           {canEdit ? <RecommendationDataPrompt
             place={place}

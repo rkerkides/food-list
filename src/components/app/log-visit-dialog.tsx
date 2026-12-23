@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dialog";
 import { FormError } from "@/components/ui/form-error";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import {
   FOOD_ITEM_CATEGORIES,
   FOOD_ITEM_CATEGORY_LABELS,
@@ -92,7 +91,7 @@ function VisitForm({ placeId, visit, lastSpend, onClose }: Omit<VisitDialogProps
   );
   const [partySize, setPartySize] = React.useState(visit?.partySize ? String(visit.partySize) : "");
   const [thoughts, setThoughts] = React.useState(visit?.thoughts ?? "");
-  const [wouldReturn, setWouldReturn] = React.useState(visit?.wouldReturn ?? true);
+  const [wouldReturn, setWouldReturn] = React.useState<boolean | null>(visit ? visit.wouldReturn : true);
   const [tags, setTags] = React.useState(visit?.tags.join(", ") ?? "");
   const [items, setItems] = React.useState<DraftItem[]>(
     visit && visit.items.length > 0
@@ -255,13 +254,22 @@ function VisitForm({ placeId, visit, lastSpend, onClose }: Omit<VisitDialogProps
               <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-3 py-2.5">
                 <div>
                   <p className="text-sm font-medium">Would I go back?</p>
-                  <p className="text-xs text-ink-muted">Helps Decide tell favourites from one-offs</p>
+                  <p className="text-xs text-ink-muted">{wouldReturn === null ? "Not answered yet" : "Helps Decide tell favourites from one-offs"}</p>
                 </div>
-                <Switch
-                  checked={wouldReturn}
-                  onCheckedChange={setWouldReturn}
-                  aria-label="Would return"
-                />
+                <div className="flex shrink-0 gap-1.5" role="group" aria-label="Would I go back?">
+                  {[true, false].map((answer) => (
+                    <Button
+                      key={String(answer)}
+                      type="button"
+                      size="sm"
+                      variant={wouldReturn === answer ? "olive" : "outline"}
+                      aria-pressed={wouldReturn === answer}
+                      onClick={() => setWouldReturn(answer)}
+                    >
+                      {answer ? "Yes" : "No"}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </div>
 

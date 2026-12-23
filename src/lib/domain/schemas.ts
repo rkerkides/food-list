@@ -77,7 +77,9 @@ const numeric = (
     .optional();
 };
 
-const optionalNumber = (min: number, max: number, label = "This number") => numeric(min, max, label, Number);
+/** Plain numbers such as ratings and coordinates; phone keypads in Cyprus often offer only a comma. */
+const optionalNumber = (min: number, max: number, label = "This number") =>
+  numeric(min, max, label, (text) => Number(text.trim().replace(",", ".")));
 
 const optionalInteger = (min: number, max: number, label: string) =>
   optionalNumber(min, max, label).refine((value) => value == null || Number.isInteger(value), {

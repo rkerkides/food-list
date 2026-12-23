@@ -5,6 +5,7 @@ import { newId } from "@/lib/utils/ids";
 import { validateCuisines } from "./cuisines";
 import { createManualPlace } from "./places";
 import { defaultRepositories } from "./library";
+import { resolveEditablePlace } from "./sharing";
 
 export interface VenueReviewDetails {
   name: string;
@@ -99,19 +100,15 @@ export async function dismissVenueReviewContradiction(
   repos?: Repositories,
 ): Promise<"dismissed" | "forbidden" | "not_found"> {
   const repo = repos ?? (await defaultRepositories());
-  const ownerIds = await repo.circles.accessibleUserIds(actorId);
-  for (const ownerId of ownerIds) {
-    const place = await repo.places.findById(ownerId, placeId);
-    if (!place) continue;
-    if (ownerId !== actorId && !(await repo.circles.sharesCircle(actorId, ownerId))) return "forbidden";
-    const remaining = reviewContradictions(place).filter((item) => item.id !== contradictionId);
-    await repo.places.update(ownerId, placeId, {
-      externalMeta: { ...(place.externalMeta ?? {}), reviewContradictions: remaining },
-      updatedAt: new Date().toISOString(),
-    });
-    return "dismissed";
-  }
-  return "not_found";
+  const { access, ownerUserId, place } = await resolveEditablePlace(actorId, placeId, repo);
+  if (access === "forbidden") return "forbidden";
+  if (!place || !ownerUserId) return "not_found";
+  const remaining = reviewContradictions(place).filter((item) => item.id !== contradictionId);
+  await repo.places.update(ownerUserId, placeId, {
+    externalMeta: { ...(place.externalMeta ?? {}), reviewContradictions: remaining },
+    updatedAt: new Date().toISOString(),
+  });
+  return "dismissed";
 }
 
 function mergeIntoExisting(
