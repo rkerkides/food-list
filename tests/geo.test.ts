@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CITY_CENTROIDS, distanceFromOrigin, resolveOrigin } from "@/lib/domain/geo";
+import { CITY_CENTROIDS, distanceFromOrigin, resolveOrigin, searchVariants } from "@/lib/domain/geo";
 import { makePlace } from "./fixtures";
 
 describe("resolveOrigin", () => {
@@ -26,5 +26,13 @@ describe("resolveOrigin", () => {
 
   it("does not guess an area it does not know", () => {
     expect(resolveOrigin(places, { originArea: "pol" })).toBeNull();
+  });
+});
+
+describe("searchVariants", () => {
+  it("knows the Greek and local spellings of a town", () => {
+    expect(searchVariants("lefkosia")).toEqual(["lefkosia", "nicosia"]);
+    expect(searchVariants("λεμεσος")).toEqual(["λεμεσος", "limassol"]);
+    expect(searchVariants("pizza")).toEqual(["pizza"]);
   });
 });

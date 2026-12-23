@@ -73,7 +73,7 @@ export function PlaceCard({
 
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="space-y-1">
-          <h3 className="font-display text-[17px] leading-snug font-semibold text-ink">
+          <h3 className="line-clamp-2 font-display text-[17px] leading-snug font-semibold text-ink">
             {place.name}
           </h3>
           <p className="line-clamp-1 text-sm text-ink-muted">

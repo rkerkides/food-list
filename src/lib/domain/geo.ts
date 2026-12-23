@@ -1,3 +1,4 @@
+import { foldText } from "@/lib/utils/text";
 import type { Place } from "./types";
 
 export interface Coordinates {
@@ -50,7 +51,28 @@ export const AREA_ALIASES: Record<string, string> = {
   polis: "Polis",
   troodos: "Troodos",
   kyrenia: "Kyrenia",
+  keryneia: "Kyrenia",
+  ammochostos: "Famagusta",
+  λευκωσια: "Nicosia",
+  στροβολοσ: "Strovolos",
+  εγκωμη: "Engomi",
+  αγλαντζια: "Aglantzia",
+  λατσια: "Latsia",
+  λεμεσοσ: "Limassol",
+  γερμασογεια: "Germasogeia",
+  λαρνακα: "Larnaca",
+  παφοσ: "Paphos",
+  αμμοχωστοσ: "Famagusta",
+  παραλιμνι: "Paralimni",
+  πρωταρασ: "Protaras",
+  κερυνεια: "Kyrenia",
 };
+
+/** The word itself plus the English place name it stands for, folded for searching. */
+export function searchVariants(token: string): string[] {
+  const place = AREA_ALIASES[foldText(token)];
+  return place && foldText(place) !== token ? [token, foldText(place)] : [token];
+}
 
 const EARTH_RADIUS_KM = 6371;
 
@@ -83,7 +105,7 @@ export function hasCoordinates(
 
 export function resolveAreaCoordinates(area: string | null | undefined): Coordinates | null {
   if (!area) return null;
-  const alias = AREA_ALIASES[area.trim().toLowerCase()];
+  const alias = AREA_ALIASES[foldText(area)];
   if (alias && CITY_CENTROIDS[alias]) return CITY_CENTROIDS[alias];
   return null;
 }

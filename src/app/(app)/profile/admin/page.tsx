@@ -16,7 +16,7 @@ export default async function AdminPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <Link href="/profile" className="text-sm text-ink-muted">← Profile</Link>
+        <Link href="/profile" className="inline-flex min-h-9 items-center text-sm text-ink-muted hover:text-ink">← Profile</Link>
         <h1 className="font-display text-3xl font-semibold">Manage users</h1>
         <p className="text-sm text-ink-muted">{accounts.length} personal {accounts.length === 1 ? "account" : "accounts"}. The demo account is separate.</p>
       </header>

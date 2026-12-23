@@ -167,8 +167,8 @@ export default async function ProfilePage() {
 
       <Card className="space-y-4 p-5">
         <div>
-          <h2 className="text-sm font-semibold tracking-wide text-ink-soft uppercase">Cuisine catalogue</h2>
-          <p className="mt-1 text-sm text-ink-muted">Controlled labels keep filters and taste insights consistent.</p>
+          <h2 className="text-sm font-semibold tracking-wide text-ink-soft uppercase">Your cuisines</h2>
+          <p className="mt-1 text-sm text-ink-muted">Your own cuisine names, used in filters and taste insights.</p>
         </div>
         <CuisineCatalogManager
           initial={cuisineCatalog

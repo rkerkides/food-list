@@ -72,7 +72,7 @@ export default async function PlaceDetailPage({
     <div className="space-y-6">
       <Link
         href="/places"
-        className="inline-flex items-center gap-1.5 text-sm text-ink-muted transition hover:text-ink"
+        className="inline-flex min-h-9 items-center gap-1.5 text-sm text-ink-muted transition hover:text-ink"
       >
         <ArrowLeft className="size-3.5" />
         All places
@@ -144,7 +144,7 @@ export default async function PlaceDetailPage({
                   href={mapLink}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-clay-700 hover:underline"
+                  className="inline-flex min-h-6 items-center gap-1 text-clay-700 hover:underline"
                 >
                   View ratings on Google Maps
                   <ExternalLink className="size-3" />
@@ -214,7 +214,7 @@ export default async function PlaceDetailPage({
                 <>
                   <span className="hidden h-4 w-px bg-line sm:block" />
                   <span className="text-ink-soft">
-                    {place.stats.foodItemCount} dishes remembered
+                    {place.stats.foodItemCount} {place.stats.foodItemCount === 1 ? "dish" : "dishes"} remembered
                   </span>
                 </>
               ) : null}
@@ -436,7 +436,7 @@ export default async function PlaceDetailPage({
                 {place.savedReason}
               </p>
             ) : null}
-            {place.note ? <p className="text-sm text-ink-soft text-pretty">{place.note}</p> : null}
+            {place.note ? <p className="text-sm whitespace-pre-line text-ink-soft text-pretty">{place.note}</p> : null}
             {place.tags.length > 0 ? (
               <p className="flex flex-wrap items-center gap-1.5 pt-1">
                 <Tags className="size-3.5 text-ink-muted" />

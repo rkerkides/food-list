@@ -45,7 +45,7 @@ export default async function MapPage({
 
   const points = toMapPoints(filtered);
 
-  const cities = [...new Set(library.places.map((place) => place.city).filter(Boolean))].sort();
+  const cities = [...new Set(library.places.filter((place) => place.status !== "archived").map((place) => place.city).filter(Boolean))].sort();
 
   return (
     <div className="space-y-5">
@@ -53,11 +53,17 @@ export default async function MapPage({
         <div className="space-y-1">
           <h1 className="font-display text-3xl font-semibold">Map</h1>
           <p className="text-sm text-ink-muted">
-            {points.length} of {library.places.length} places have coordinates
+            {points.length === filtered.length
+              ? `${points.length} ${points.length === 1 ? "place" : "places"} on the map`
+              : `${points.length} of ${filtered.length} places on the map. The others have no location yet.`}
           </p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Link href="/map" className="rounded-full border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-surface-muted">
+        <div className="flex min-w-0 flex-wrap gap-1.5">
+          <Link href="/map" className={
+              query.city
+                ? "rounded-full border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-surface-muted"
+                : "rounded-full border border-ink bg-ink px-3 py-1.5 text-xs font-medium text-canvas"
+            }>
             All Cyprus
           </Link>
           {cities.map((city) => (
@@ -89,7 +95,7 @@ export default async function MapPage({
           />
 
           <Card className="divide-y divide-line lg:max-h-[560px] lg:overflow-y-auto">
-            {filtered.slice(0, 40).map((prepared) => (
+            {filtered.map((prepared) => (
               <Link
                 key={prepared.id}
                 href={`/places/${prepared.place.id}`}
@@ -142,8 +148,7 @@ export default async function MapPage({
       )}
 
       <p className="text-xs text-ink-muted">
-        The map uses OpenStreetMap tiles. Allow device location to see yourself on the map, or set
-        a different Cyprus address, area, or coordinate pair as the distance starting point.
+        Set a starting point on the map, from your device or an address, to see how far each pin is.
       </p>
     </div>
   );

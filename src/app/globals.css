@@ -8,7 +8,7 @@
   --color-surface-muted: oklch(0.968 0.011 82);
   --color-ink: oklch(0.245 0.018 55);
   --color-ink-soft: oklch(0.44 0.022 55);
-  --color-ink-muted: oklch(0.605 0.019 62);
+  --color-ink-muted: oklch(0.52 0.02 60);
   --color-line: oklch(0.906 0.014 78);
   --color-line-strong: oklch(0.855 0.018 76);
 
@@ -19,9 +19,9 @@
   --color-clay-300: oklch(0.826 0.098 45);
   --color-clay-400: oklch(0.763 0.132 42);
   --color-clay-500: oklch(0.702 0.155 40);
-  --color-clay-600: oklch(0.626 0.157 38);
-  --color-clay-700: oklch(0.535 0.138 37);
-  --color-clay-800: oklch(0.446 0.113 37);
+  --color-clay-600: oklch(0.572 0.152 38);
+  --color-clay-700: oklch(0.5 0.134 37);
+  --color-clay-800: oklch(0.43 0.112 37);
   --color-clay-900: oklch(0.371 0.09 37);
 
   /* Olive — secondary accent ------------------------------------------ */
@@ -69,6 +69,7 @@
       radial-gradient(circle at 94% 12%, oklch(0.94 0.025 122 / 0.38), transparent 26rem),
       var(--color-canvas);
     color: var(--color-ink);
+    overflow-wrap: break-word;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -107,6 +108,11 @@
 }
 
 @layer utilities {
+  /* A sideways list fades out at the edge, so it reads as "more this way" and not as cut off. */
+  .scroll-fade {
+    mask-image: linear-gradient(to right, black calc(100% - 2.5rem), transparent);
+  }
+
   .text-balance {
     text-wrap: balance;
   }

@@ -61,13 +61,13 @@ export default async function HomePage() {
             </h1>
             {counts.places > 0 ? (
               <p className="text-sm text-ink-muted">
-                {counts.places} places saved · {counts.visits} visits · {counts.dishes} dishes
-                remembered
+                {plural(counts.places, "place")} saved · {plural(counts.visits, "visit")} ·{" "}
+                {plural(counts.dishes, "dish", "dishes")} remembered
               </p>
             ) : null}
           </div>
 
-          <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          <div className="no-scrollbar scroll-fade -mx-1 flex gap-2 overflow-x-auto px-1 pr-10 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:[mask-image:none]">
             {QUICK_CHIPS.map((chip) => {
               const Icon = chip.icon;
               return (
@@ -356,6 +356,10 @@ export default async function HomePage() {
       ) : null}
     </div>
   );
+}
+
+function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 function greetingFor(date: Date): string {

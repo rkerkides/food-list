@@ -60,7 +60,19 @@ export function PlaceFilters({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [open, setOpen] = React.useState(false);
-  const [search, setSearch] = React.useState(searchParams.get("q") ?? "");
+  const urlSearch = searchParams.get("q") ?? "";
+  const [search, setSearch] = React.useState(urlSearch);
+  const [seenSearch, setSeenSearch] = React.useState(urlSearch);
+  const [sentSearch, setSentSearch] = React.useState(urlSearch);
+
+  // The address changed for another reason (Clear all, a removed chip, Back): follow it.
+  if (urlSearch !== seenSearch) {
+    setSeenSearch(urlSearch);
+    if (urlSearch !== sentSearch) {
+      setSearch(urlSearch);
+      setSentSearch(urlSearch);
+    }
+  }
 
   const update = React.useCallback(
     (key: string, value: string | null) => {
@@ -92,7 +104,10 @@ export function PlaceFilters({
   React.useEffect(() => {
     const current = searchParams.get("q") ?? "";
     if (search === current) return;
-    const timer = setTimeout(() => update("q", search || null), 320);
+    const timer = setTimeout(() => {
+      setSentSearch(search);
+      update("q", search || null);
+    }, 320);
     return () => clearTimeout(timer);
   }, [search, searchParams, update]);
 
@@ -127,7 +142,7 @@ export function PlaceFilters({
           </div>
           <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1">{controls}</div>
           <p className="border-t border-line pt-3 text-xs text-ink-muted">
-            Showing {shown} of {total} places
+            Showing {shown} of {total} {total === 1 ? "place" : "places"}
           </p>
         </div>
       </aside>
@@ -149,15 +164,15 @@ export function PlaceFilters({
             <DialogHeader>
               <DialogTitle className="text-xl">Filter places</DialogTitle>
               <p className="text-sm text-ink-muted">
-                {shown} of {total} places match
+                {shown} of {total} {total === 1 ? "place" : "places"} shown
               </p>
             </DialogHeader>
-            <DialogBody className="space-y-6">{controls}</DialogBody>
+            <DialogBody data-transient className="space-y-6">{controls}</DialogBody>
             <DialogFooter>
               <Button variant="ghost" onClick={() => router.push("/places")}>
                 Clear all
               </Button>
-              <Button onClick={() => setOpen(false)}>Show {shown} places</Button>
+              <Button onClick={() => setOpen(false)}>Show {shown} {shown === 1 ? "place" : "places"}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -186,6 +201,9 @@ function FilterControls({
   const selectedTags = (searchParams.get("tag") ?? "").split(",").filter(Boolean);
   const visitState = searchParams.get("visitState") ?? "any";
   const maxSpend = Number(searchParams.get("maxSpend") ?? 0) || null;
+  // Follows the thumb while dragging; the list reloads once, on release.
+  const [dragged, setDragged] = React.useState<number | null>(null);
+  const shownSpend = dragged ?? maxSpend ?? 120;
 
   return (
     <>
@@ -255,15 +273,19 @@ function FilterControls({
             Max budget
           </span>
           <span className="text-xs font-medium text-ink">
-            {maxSpend ? `€${maxSpend}/person` : "Any"}
+            {shownSpend < 120 ? `€${shownSpend}/person` : "Any"}
           </span>
         </div>
         <Slider
           min={5}
           max={120}
           step={5}
-          value={[maxSpend ?? 120]}
-          onValueChange={([value]) => update("maxSpend", value >= 120 ? null : String(value))}
+          value={[shownSpend]}
+          onValueChange={([value]) => setDragged(value)}
+          onValueCommit={([value]) => {
+            setDragged(null);
+            update("maxSpend", value >= 120 ? null : String(value));
+          }}
           aria-label="Maximum spend per person"
         />
       </div>
@@ -350,9 +372,10 @@ function Chip({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-full border px-2.5 py-1 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-500",
+        "max-w-full rounded-full border px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-500",
         active
           ? "border-ink bg-ink text-canvas"
           : "border-line-strong bg-surface text-ink-soft hover:bg-surface-muted",
@@ -400,11 +423,7 @@ function countActive(searchParams: URLSearchParams): number {
   }).length;
 }
 
-export function ActiveFilterChips({
-  options,
-}: {
-  options: FilterOptions;
-}) {
+export function ActiveFilterChips() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const chips: { label: string; onRemove: () => void }[] = [];
@@ -479,6 +498,10 @@ export function ActiveFilterChips({
     });
   }
 
+  if (searchParams.get("status") === "archived") {
+    chips.push({ label: "Archived", onRemove: () => removeSingle("status") });
+  }
+
   if (chips.length === 0) return null;
 
   return (
@@ -488,7 +511,8 @@ export function ActiveFilterChips({
           key={`${chip.label}-${index}`}
           type="button"
           onClick={chip.onRemove}
-          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-soft transition hover:bg-surface-muted"
+          aria-label={`Remove filter ${chip.label}`}
+          className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-soft transition hover:bg-surface-muted"
         >
           {chip.label}
           <X className="size-3" />
@@ -497,11 +521,10 @@ export function ActiveFilterChips({
       <button
         type="button"
         onClick={() => router.push("/places")}
-        className="text-xs font-medium text-clay-700 hover:underline"
+        className="min-h-6 px-1 text-xs font-medium text-clay-700 hover:underline"
       >
         Clear all
       </button>
-      {options.cities.length === 0 ? null : null}
     </div>
   );
 }

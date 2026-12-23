@@ -71,6 +71,9 @@ export default async function PlacesPage({
   // "Nearest" needs somewhere to measure from; without a city there is nothing to sort by.
   const sort = query.sort === "distance" && !originArea ? "recommendation" : query.sort;
   const sorted = sortPreparedPlaces(filtered, sort, scores);
+  const archivedCount = library.places.filter((place) => place.status === "archived").length;
+  const showingArchived = query.statuses.includes("archived");
+  const total = showingArchived ? archivedCount : library.places.length - archivedCount;
 
   return (
     <div className="space-y-5">
@@ -78,18 +81,29 @@ export default async function PlacesPage({
         <div className="space-y-1">
           <h1 className="font-display text-3xl font-semibold">Places</h1>
           <p className="text-sm text-ink-muted">
-            {library.places.length} saved across Cyprus
+            {total} {showingArchived ? "archived" : "saved across Cyprus"}
             {query.city ? ` · filtered to ${query.city}` : ""}
+            {archivedCount > 0 ? (
+              <>
+                {" · "}
+                <Link
+                  href={showingArchived ? "/places" : "/places?status=archived"}
+                  className="inline-flex min-h-6 items-center font-medium text-clay-700 hover:underline"
+                >
+                  {showingArchived ? "Back to your list" : `${archivedCount} archived`}
+                </Link>
+              </>
+            ) : null}
           </p>
         </div>
       </div>
 
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-        <PlaceFilters options={options} total={library.places.length} shown={sorted.length} />
+        <PlaceFilters options={options} total={total} shown={sorted.length} />
 
         <div className="min-w-0 flex-1 space-y-4">
           <PlaceToolbar count={sorted.length} />
-          <ActiveFilterChips options={options} />
+          <ActiveFilterChips />
 
           {library.places.length === 0 ? (
             <EmptyState

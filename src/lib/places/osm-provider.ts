@@ -1,6 +1,7 @@
 import { ensureMigrations, getDb, type SqlClient } from "@/lib/db";
 import { decodeJson } from "@/lib/db/sql-client";
 import { normalizeCuisineList } from "@/lib/domain/cuisines";
+import { searchVariants } from "@/lib/domain/geo";
 import { parseOsmOpeningHours } from "@/lib/domain/opening-hours";
 import type { PlaceCategory, PlaceSearchResult } from "@/lib/domain/types";
 import { normalizeWebUrl } from "@/lib/utils/url";
@@ -46,8 +47,9 @@ export class OsmPlaceProvider implements PlaceProvider {
       .split(" ")
       .filter(Boolean)
       .slice(0, 8);
-    const conditions = tokens.map(() => "search_text like ?");
-    const params: (string | number | null)[] = tokens.map((token) => `%${token}%`);
+    const variants = tokens.map(searchVariants);
+    const conditions = variants.map((words) => `(${words.map(() => "search_text like ?").join(" or ")})`);
+    const params: (string | number | null)[] = variants.flat().map((word) => `%${word}%`);
     if (query.city) {
       conditions.push("lower(city) = lower(?)");
       params.push(query.city);

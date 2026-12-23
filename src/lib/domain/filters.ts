@@ -1,4 +1,6 @@
 import { budgetMidpoint, isWithinBudget } from "./budget";
+import { foldText } from "@/lib/utils/text";
+import { searchVariants } from "./geo";
 import type { PreparedPlace } from "./place-view";
 import type { PlaceCategory, PlaceStatus } from "./types";
 
@@ -52,7 +54,7 @@ export function filterPreparedPlaces(
   places: PreparedPlace[],
   query: PlaceFilterQuery,
 ): PreparedPlace[] {
-  const search = query.search?.trim().toLowerCase() ?? "";
+  const search = foldText(query.search ?? "").split(" ").filter(Boolean).map(searchVariants);
   const cuisines = (query.cuisines ?? []).map((c) => c.toLowerCase());
   const tags = (query.tags ?? []).map((t) => t.toLowerCase());
 
@@ -61,8 +63,9 @@ export function filterPreparedPlaces(
 
     if (place.status === "archived" && !query.statuses?.includes("archived")) return false;
 
-    if (search) {
-      const haystack = [
+    if (search.length) {
+      const haystack = foldText(
+        [
         place.name,
         place.city,
         place.area,
@@ -73,9 +76,9 @@ export function filterPreparedPlaces(
         ...prepared.items.map((item) => item.name),
       ]
         .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (!haystack.includes(search)) return false;
+        .join(" "),
+      );
+      if (!search.every((words) => words.some((word) => haystack.includes(word)))) return false;
     }
 
     if (query.city && (place.city ?? "").toLowerCase() !== query.city.toLowerCase()) {

@@ -88,9 +88,8 @@ export default async function DecidePage({
         </Badge>
         <h1 className="font-display text-3xl font-semibold sm:text-4xl">Where should we eat?</h1>
         <p className="max-w-2xl text-sm text-ink-muted text-pretty">
-          Tell me what you feel like, where you are and what you want to spend. I will weigh your
-          own ratings, the dishes you loved, the venue data and how long it has been, then explain
-          each suggestion.
+          Say what you feel like, where you are and what you want to spend. Suggestions come from
+          the places you saved, weighed by your own ratings and dishes, and each one says why.
         </p>
       </header>
 
@@ -118,7 +117,7 @@ export default async function DecidePage({
           {params.surprise ? (
             <Alert variant="info" title="Surprise mode">
               Cuisine, vibe and rating filters are relaxed. Your maximum budget
-              {params.maxDistanceKm ? " and distance" : ""} still apply.
+              {params.maxDistanceKm ? " and distance still apply" : " still applies"}.
             </Alert>
           ) : null}
 
