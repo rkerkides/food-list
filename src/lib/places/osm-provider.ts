@@ -1,7 +1,7 @@
 import { ensureMigrations, getDb, type SqlClient } from "@/lib/db";
 import { decodeJson } from "@/lib/db/sql-client";
-import { parseWeekSpec } from "@/lib/domain/opening-hours";
-import type { OpeningHours, PlaceCategory, PlaceSearchResult } from "@/lib/domain/types";
+import { parseOsmOpeningHours } from "@/lib/domain/opening-hours";
+import type { PlaceCategory, PlaceSearchResult } from "@/lib/domain/types";
 import { normalizeCatalogText } from "./osm-catalog";
 import { osmPhotoRef } from "./osm-details";
 import { PlaceProviderError, type PlaceProvider, type PlaceSearchQuery } from "./types";
@@ -103,7 +103,7 @@ function toResult(row: OsmPlaceRow): PlaceSearchResult {
     priceLevel: null,
     website: row.website,
     phone: row.phone,
-    openingHours: parseOpeningHours(row.opening_hours),
+    openingHours: parseOsmOpeningHours(row.opening_hours),
     photoRef: osmPhotoRef(tags),
     externalMeta: {
       source: "openstreetmap",
@@ -115,15 +115,6 @@ function toResult(row: OsmPlaceRow): PlaceSearchResult {
       attribution: "© OpenStreetMap contributors",
     },
   };
-}
-
-function parseOpeningHours(value: string | null): OpeningHours | null {
-  if (!value) return null;
-  if (value.trim() === "24/7") {
-    return Array.from({ length: 7 }, () => [{ open: "00:00", close: "24:00" }]);
-  }
-  const parsed = parseWeekSpec(value.replaceAll(";", " | "));
-  return parsed.some((day) => day.length > 0) ? parsed : null;
 }
 
 function scoreRow(row: OsmPlaceRow, tokens: string[], city: string | null | undefined): number {

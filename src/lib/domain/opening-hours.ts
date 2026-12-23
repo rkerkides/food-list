@@ -147,6 +147,62 @@ export function parseWeekSpec(spec: string): OpeningHours {
   return week;
 }
 
+const DAY_TOKEN = "(?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)";
+const DAY_GROUP = new RegExp(`^(${DAY_TOKEN}(?:\\s*-\\s*${DAY_TOKEN})?(?:\\s*,\\s*${DAY_TOKEN}(?:\\s*-\\s*${DAY_TOKEN})?)*)\\s*:?\\s+(.+)$`, "i");
+// A comma that follows a time or "off" and precedes a day starts a new rule; other commas are lists.
+const COMMA_RULE = new RegExp(`(?<=\\d{1,2}:\\d{2}|off|closed)\\s*,\\s*(?=${DAY_TOKEN}\\b)`, "i");
+const WINDOW = /^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\+?$/;
+
+/**
+ * Parses an OpenStreetMap `opening_hours` value. All or nothing: a rule this cannot represent
+ * (seasons, open-ended times, comments) returns null so the original text is shown, rather than
+ * a week that says "Closed" on a day the venue is open.
+ */
+export function parseOsmOpeningHours(value: string | null | undefined): OpeningHours | null {
+  const text = value?.split("||")[0].trim();
+  if (!text) return null;
+  if (text === "24/7") return Array.from({ length: 7 }, () => [{ open: "00:00", close: "24:00" }]);
+
+  const week: OpeningHours = [[], [], [], [], [], [], []];
+  let lastDays: number[] | null = null;
+  for (const rule of text.split(";").map((part) => part.trim()).filter(Boolean)) {
+    for (const [index, part] of rule.split(COMMA_RULE).entries()) {
+      const grouped = DAY_GROUP.exec(part.trim());
+      const spec = (grouped ? grouped[2] : part).trim();
+      // Public and school holidays have no place in a weekly table.
+      const days: number[] = grouped ? expandDays(grouped[1]) : (lastDays ?? [0, 1, 2, 3, 4, 5, 6]);
+      if (grouped && days.length === 0) continue;
+
+      let windows: { open: string; close: string }[] = [];
+      if (!/^(off|closed)$/i.test(spec)) {
+        const parsed = spec.split(",").map((chunk) => WINDOW.exec(chunk.trim()));
+        if (parsed.some((match) => !match || parseTime(match[1]) === null || parseTime(match[2]) === null)) return null;
+        windows = parsed.map((match) => ({ open: match![1].padStart(5, "0"), close: match![2].padStart(5, "0") }));
+      }
+      // ";" replaces the day's hours; "," and a bare second time range add to them.
+      const adds = index > 0 || (!grouped && lastDays !== null);
+      for (const day of days) week[day] = adds ? mergeWindows([...week[day], ...windows]) : windows;
+      lastDays = days;
+    }
+  }
+  return week.some((day) => day.length > 0) ? week : null;
+}
+
+function mergeWindows(windows: { open: string; close: string }[]) {
+  const end = (window: { open: string; close: string }) => {
+    const close = parseTime(window.close) ?? 0;
+    return close <= (parseTime(window.open) ?? 0) ? close + 1440 : close;
+  };
+  const merged: { open: string; close: string }[] = [];
+  for (const window of [...windows].sort((a, b) => (parseTime(a.open) ?? 0) - (parseTime(b.open) ?? 0))) {
+    const last = merged.at(-1);
+    if (last && (parseTime(window.open) ?? 0) <= end(last)) {
+      if (end(window) > end(last)) last.close = window.close;
+    } else merged.push({ ...window });
+  }
+  return merged;
+}
+
 function expandDays(daysPart: string): number[] {
   const days = new Set<number>();
   for (const chunk of daysPart.split(",")) {

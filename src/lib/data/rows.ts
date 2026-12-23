@@ -1,4 +1,5 @@
 import { decodeJson, fromSqlBool } from "@/lib/db/sql-client";
+import { parseOsmOpeningHours } from "@/lib/domain/opening-hours";
 import type {
   BudgetSource,
   FoodItem,
@@ -222,7 +223,7 @@ export function toPlace(row: PlaceRow): Place {
     googleMapsUrl: row.google_maps_url,
     website: row.website,
     phone: row.phone,
-    openingHours: decodeJson<OpeningHours | null>(row.opening_hours, null),
+    openingHours: openingHoursFor(row),
     photoRef: row.photo_ref,
     externalFetchedAt: row.external_fetched_at,
     externalMeta: decodeJson<Record<string, unknown> | null>(row.external_meta, null),
@@ -239,6 +240,17 @@ export function toPlace(row: PlaceRow): Place {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+/**
+ * OpenStreetMap hours are read from the saved original text, so places saved before a parser fix
+ * show the right hours without needing a refresh. Users cannot edit hours, so nothing is lost.
+ */
+function openingHoursFor(row: PlaceRow): OpeningHours | null {
+  const stored = decodeJson<OpeningHours | null>(row.opening_hours, null);
+  if (row.provider !== "osm") return stored;
+  const raw = decodeJson<Record<string, unknown> | null>(row.external_meta, null)?.openingHoursRaw;
+  return typeof raw === "string" && raw.trim() ? parseOsmOpeningHours(raw) : stored;
 }
 
 export function toVisit(row: VisitRow): Visit {
