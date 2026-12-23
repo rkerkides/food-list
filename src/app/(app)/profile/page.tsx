@@ -4,13 +4,14 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Alert } from "@/components/ui/alert";
 import { AuthenticatedOnly, SignOutButton, DemoResetButton } from "@/components/app/profile-controls";
+import { CircleInvitations } from "@/components/app/circle-invitations";
 import { SharedCircles } from "@/components/app/shared-circles";
 import { CuisineCatalogManager } from "@/components/app/cuisine-catalog-manager";
 import { Stars } from "@/components/app/rating";
 import { requireUser } from "@/lib/auth/session";
 import { loadTasteInsights } from "@/lib/services/insights";
 import { loadUserLibrary } from "@/lib/services/library";
-import { listSharedCircles } from "@/lib/services/circles";
+import { listCircleInvitations, listSharedCircles } from "@/lib/services/circles";
 import { listCuisineCatalog } from "@/lib/services/cuisines";
 import { isSharedContentEditableByGroup } from "@/lib/services/sharing";
 import { describeProvider, resolveProviderId } from "@/lib/places";
@@ -23,10 +24,11 @@ export const metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
   const user = await requireUser();
-  const [insights, library, circles, cuisineCatalog, sharedContentEditableByGroup] = await Promise.all([
+  const [insights, library, circles, invitations, cuisineCatalog, sharedContentEditableByGroup] = await Promise.all([
     loadTasteInsights(user.id),
     loadUserLibrary(user.id),
     listSharedCircles(user.id),
+    listCircleInvitations(user.id),
     listCuisineCatalog(user.id),
     isSharedContentEditableByGroup(user.id),
   ]);
@@ -154,6 +156,8 @@ export default async function ProfilePage() {
           ))}
         </div>
       ) : null}
+
+      <CircleInvitations invitations={invitations} />
 
       <SharedCircles
         circles={circles}

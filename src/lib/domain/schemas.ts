@@ -118,6 +118,14 @@ export const manualPlaceSchema = z.object({
   force: z.boolean().optional(),
 }).superRefine(spendRange);
 
+const CIRCLE_NAME_MESSAGE = "Give the circle a name between 2 and 60 characters.";
+export const circleNameSchema = z.string().trim().min(2, CIRCLE_NAME_MESSAGE).max(60, CIRCLE_NAME_MESSAGE);
+export const circleInviteSchema = z.object({
+  circleId: z.string().min(1),
+  email: z.string().trim().toLowerCase().email("Enter a valid email address."),
+});
+export const circleResponseSchema = z.object({ circleId: z.string().min(1), accept: z.boolean() });
+
 export const venueLinkSubmissionSchema = z.object({
   googleMapsUrl: z
     .string()

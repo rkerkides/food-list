@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireUser } from "@/lib/auth/session";
+import { CircleInvitations } from "@/components/app/circle-invitations";
+import { listCircleInvitations } from "@/lib/services/circles";
 import { loadDashboard } from "@/lib/services/dashboard";
 import { OCCASION_LABELS } from "@/lib/domain/types";
 import { formatDate, formatEur, formatRating, relativeTime } from "@/lib/utils/format";
@@ -36,7 +38,10 @@ const QUICK_CHIPS = [
 export default async function HomePage() {
   const user = await requireUser();
   const provider = describeProvider();
-  const data = await loadDashboard(user.id);
+  const [data, invitations] = await Promise.all([
+    loadDashboard(user.id),
+    listCircleInvitations(user.id),
+  ]);
   const { counts, topPick } = data;
   const firstName = user.name.split(" ")[0];
   const greeting = greetingFor(new Date());
@@ -79,6 +84,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <CircleInvitations invitations={invitations} />
 
       {provider.mode === "demo" ? (
         <Alert variant="info" title="Running on demo data">

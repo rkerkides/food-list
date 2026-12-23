@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createManualPlace } from "@/lib/services/places";
 import {
-  addCircleMember,
   createSharedCircle,
   deleteSharedCircle,
+  inviteCircleMember,
+  leaveSharedCircle,
+  listCircleInvitations,
   listSharedCircles,
   removeCircleMember,
+  respondToCircleInvitation,
 } from "@/lib/services/circles";
 import { loadUserLibrary } from "@/lib/services/library";
 import {
@@ -14,14 +17,14 @@ import {
   setSharedContentEditableByGroup,
 } from "@/lib/services/sharing";
 import { logVisit } from "@/lib/services/visits";
-import { createSecondUser, createTestContext } from "./helpers";
+import { createSecondUser, createTestContext, joinCircle } from "./helpers";
 
 describe("shared circles", () => {
   it("shares members' libraries and folds both rating histories into recommendations", async () => {
     const ctx = await createTestContext();
     const friendId = await createSecondUser(ctx.repos, "friend@example.com");
     const circleId = await createSharedCircle(ctx.userId, "Dinner crew", ctx.repos);
-    expect((await addCircleMember(ctx.userId, circleId, "friend@example.com", ctx.repos)).status).toBe("added");
+    expect((await joinCircle(ctx.userId, circleId, "friend@example.com", ctx.repos)).status).toBe("joined");
 
     const mine = await createManualPlace(
       ctx.userId,
@@ -54,7 +57,7 @@ describe("shared circles", () => {
     const ctx = await createTestContext();
     const friendId = await createSecondUser(ctx.repos, "friend@example.com");
     const circleId = await createSharedCircle(ctx.userId, "Dinner crew", ctx.repos);
-    await addCircleMember(ctx.userId, circleId, "friend@example.com", ctx.repos);
+    await joinCircle(ctx.userId, circleId, "friend@example.com", ctx.repos);
 
     expect(await isSharedContentEditableByGroup(ctx.userId, ctx.repos)).toBe(false);
     expect(await canEditSharedContent(friendId, ctx.userId, ctx.repos)).toBe(false);
@@ -70,7 +73,7 @@ describe("shared circles", () => {
     const ctx = await createTestContext();
     const friendId = await createSecondUser(ctx.repos, "friend@example.com");
     const circleId = await createSharedCircle(ctx.userId, "Dinner crew", ctx.repos);
-    await addCircleMember(ctx.userId, circleId, "friend@example.com", ctx.repos);
+    await joinCircle(ctx.userId, circleId, "friend@example.com", ctx.repos);
 
     const [circle] = await listSharedCircles(ctx.userId, ctx.repos);
     expect(circle.members).toEqual(expect.arrayContaining([
@@ -82,6 +85,66 @@ describe("shared circles", () => {
     expect((await listSharedCircles(ctx.userId, ctx.repos))[0].memberCount).toBe(1);
     expect((await deleteSharedCircle(ctx.userId, circleId, ctx.repos)).status).toBe("deleted");
     expect(await listSharedCircles(ctx.userId, ctx.repos)).toEqual([]);
+  });
+});
+
+describe("circle invitations", () => {
+  async function invite() {
+    const ctx = await createTestContext();
+    const friendId = await createSecondUser(ctx.repos, "friend@example.com");
+    const circleId = await createSharedCircle(ctx.userId, "Dinner crew", ctx.repos);
+    expect((await inviteCircleMember(ctx.userId, circleId, "Friend@Example.com", ctx.repos)).status).toBe("invited");
+    return { ...ctx, friendId, circleId };
+  }
+
+  it("shares nothing in either direction while an invitation is pending", async () => {
+    const { repos, userId, friendId, circleId } = await invite();
+    expect(await repos.circles.accessibleUserIds(friendId)).toEqual([friendId]);
+    expect(await repos.circles.accessibleUserIds(userId)).toEqual([userId]);
+    expect(await repos.circles.sharesCircle(userId, friendId)).toBe(false);
+    expect(await listSharedCircles(friendId, repos)).toEqual([]);
+    expect(await listCircleInvitations(friendId, repos)).toEqual([
+      { circleId, name: "Dinner crew", ownerName: "Test Diner" },
+    ]);
+    expect((await listSharedCircles(userId, repos))[0]).toMatchObject({
+      memberCount: 1,
+      pending: [{ userId: friendId, name: "Second Diner" }],
+    });
+  });
+
+  it("lets the invited person decline, and nobody join without an invitation", async () => {
+    const { repos, friendId, circleId } = await invite();
+    const strangerId = await createSecondUser(repos, "stranger@example.com");
+    expect((await respondToCircleInvitation(strangerId, circleId, true, repos)).status).toBe("not_found");
+    expect((await respondToCircleInvitation(friendId, circleId, false, repos)).status).toBe("declined");
+    expect((await respondToCircleInvitation(friendId, circleId, true, repos)).status).toBe("not_found");
+    expect(await repos.circles.accessibleUserIds(friendId)).toEqual([friendId]);
+  });
+
+  it("lets the owner withdraw an invitation", async () => {
+    const { repos, userId, friendId, circleId } = await invite();
+    expect((await removeCircleMember(userId, circleId, friendId, repos)).status).toBe("removed");
+    expect((await respondToCircleInvitation(friendId, circleId, true, repos)).status).toBe("not_found");
+  });
+
+  it("lets a member leave but not the owner, and refuses self and repeat invitations", async () => {
+    const { repos, userId, friendId, circleId } = await invite();
+    await respondToCircleInvitation(friendId, circleId, true, repos);
+    expect((await inviteCircleMember(userId, circleId, "friend@example.com", repos)).status).toBe("already_member");
+    expect((await inviteCircleMember(userId, circleId, "test@example.com", repos)).status).toBe("self");
+    expect((await inviteCircleMember(friendId, circleId, "test@example.com", repos)).status).toBe("forbidden");
+    expect((await leaveSharedCircle(userId, circleId, repos)).status).toBe("owner");
+    expect((await leaveSharedCircle(friendId, circleId, repos)).status).toBe("left");
+    expect(await repos.circles.accessibleUserIds(userId)).toEqual([userId]);
+  });
+
+  it("does not share through a membership the demo account had before it was barred", async () => {
+    const { repos, userId, circleId } = await invite();
+    const demo = await repos.users.create({ email: "demo@example.com", name: "Demo", passwordHash: null, isDemo: true });
+    await repos.circles.addMember(circleId, demo.id);
+    expect(await repos.circles.accessibleUserIds(demo.id)).toEqual([demo.id]);
+    expect(await repos.circles.accessibleUserIds(userId)).toEqual([userId]);
+    expect(await repos.circles.sharesCircle(demo.id, userId)).toBe(false);
   });
 });
 
@@ -108,7 +171,7 @@ describe("demo account and circles", () => {
   it("refuses to let the demo account add a real user to a circle it owns", async () => {
     const { repos, userId, demoId } = await setupDemo();
     const circleId = await repos.circles.create(demoId, "Seeded demo crew");
-    expect((await addCircleMember(demoId, circleId, "real@example.com", repos)).status).toBe("demo_account");
+    expect((await joinCircle(demoId, circleId, "real@example.com", repos)).status).toBe("demo_account");
     expect((await listSharedCircles(demoId, repos))[0].memberCount).toBe(1);
     expect(await listSharedCircles(userId, repos)).toEqual([]);
     expect(await repos.circles.accessibleUserIds(demoId)).toEqual([demoId]);
@@ -118,7 +181,7 @@ describe("demo account and circles", () => {
   it("refuses to let a real user add the demo email in any case", async () => {
     const { repos, userId, demoId } = await setupDemo();
     const circleId = await createSharedCircle(userId, "Dinner crew", repos);
-    expect((await addCircleMember(userId, circleId, "Demo@Example.COM", repos)).status).toBe("demo_account");
+    expect((await joinCircle(userId, circleId, "Demo@Example.COM", repos)).status).toBe("demo_account");
     expect((await listSharedCircles(userId, repos))[0].memberCount).toBe(1);
     expect(await listSharedCircles(demoId, repos)).toEqual([]);
     expect(await repos.circles.accessibleUserIds(userId)).toEqual([userId]);
@@ -130,7 +193,7 @@ describe("demo account and circles", () => {
     const friendId = await createSecondUser(repos, "friend@example.com");
     const circleId = await createSharedCircle(userId, "Dinner crew", repos);
     expect(typeof circleId).toBe("string");
-    expect((await addCircleMember(userId, circleId, "friend@example.com", repos)).status).toBe("added");
+    expect((await joinCircle(userId, circleId, "friend@example.com", repos)).status).toBe("joined");
     expect((await repos.circles.accessibleUserIds(friendId)).sort()).toEqual([userId, friendId].sort());
   });
 });

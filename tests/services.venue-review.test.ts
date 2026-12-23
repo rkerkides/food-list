@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Repositories } from "@/lib/data/repositories";
-import { addCircleMember, createSharedCircle } from "@/lib/services/circles";
+import { createSharedCircle } from "@/lib/services/circles";
 import { addCuisineToCatalog } from "@/lib/services/cuisines";
 import { createManualPlace } from "@/lib/services/places";
 import { completeVenueReview, type VenueReviewDetails } from "@/lib/services/venue-review";
-import { createSecondUser, createTestContext } from "./helpers";
+import { createSecondUser, createTestContext, joinCircle } from "./helpers";
 
 const LINK = "https://www.google.com/maps/place/Example/@35.17,33.37,17z";
 
@@ -29,7 +29,7 @@ async function withCircleReviewer() {
   const ctx = await createTestContext("owner@example.com");
   const reviewerId = await createSecondUser(ctx.repos, "reviewer@example.com");
   const circleId = await createSharedCircle(ctx.userId, "Food friends", ctx.repos);
-  await addCircleMember(ctx.userId, circleId, "reviewer@example.com", ctx.repos);
+  await joinCircle(ctx.userId, circleId, "reviewer@example.com", ctx.repos);
   return { ...ctx, reviewerId };
 }
 

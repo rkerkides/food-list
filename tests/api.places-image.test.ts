@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { Repositories } from "@/lib/data/repositories";
 import { POST } from "@/app/api/places/[id]/image/route";
-import { addCircleMember, createSharedCircle } from "@/lib/services/circles";
+import { createSharedCircle } from "@/lib/services/circles";
 import { setUploadedPlaceImage } from "@/lib/services/place-images";
 import { createManualPlace } from "@/lib/services/places";
 import { setSharedContentEditableByGroup } from "@/lib/services/sharing";
-import { createSecondUser, createTestContext } from "./helpers";
+import { createSecondUser, createTestContext, joinCircle } from "./helpers";
 
 // The route reads the session and calls services without repos, so route both to the in-memory test database.
 const state = vi.hoisted(() => ({ repos: null as unknown as Repositories, user: null as { id: string } | null }));
@@ -27,7 +27,7 @@ async function setup({ optIn }: { optIn: boolean }) {
   const memberId = await createSecondUser(ctx.repos, "member@example.com");
   const outsiderId = await createSecondUser(ctx.repos, "outsider@example.com");
   const circleId = await createSharedCircle(ownerId, "Dinner crew", ctx.repos);
-  expect((await addCircleMember(ownerId, circleId, "member@example.com", ctx.repos)).status).toBe("added");
+  expect((await joinCircle(ownerId, circleId, "member@example.com", ctx.repos)).status).toBe("joined");
   await setSharedContentEditableByGroup(ownerId, optIn, ctx.repos);
 
   const created = await createManualPlace(ownerId, { name: "Owner's Taverna", category: "restaurant" }, ctx.repos);

@@ -490,6 +490,30 @@ create index if not exists admin_audit_actor_action_idx on admin_audit_log(actor
 `,
 };
 
+/** Invitations live apart from memberships, so no sharing query can ever count someone who has not accepted. */
+const sharedCircleInvitations: Migration = {
+  id: "0010",
+  name: "shared_circle_invitations",
+  sqlite: `
+create table if not exists shared_circle_invitations (
+  circle_id text not null references shared_circles(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  invited_at text not null,
+  primary key(circle_id, user_id)
+);
+create index if not exists shared_circle_invitations_user_idx on shared_circle_invitations(user_id);
+`,
+  postgres: `
+create table if not exists shared_circle_invitations (
+  circle_id text not null references shared_circles(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  invited_at text not null,
+  primary key(circle_id, user_id)
+);
+create index if not exists shared_circle_invitations_user_idx on shared_circle_invitations(user_id);
+`,
+};
+
 export const MIGRATIONS: Migration[] = [
   init,
   osmCatalog,
@@ -500,4 +524,5 @@ export const MIGRATIONS: Migration[] = [
   venueLinkSubmissions,
   sharedContentEditing,
   accountAdministration,
+  sharedCircleInvitations,
 ];

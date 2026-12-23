@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createManualPlace } from "@/lib/services/places";
-import { addCircleMember, createSharedCircle } from "@/lib/services/circles";
+import { createSharedCircle } from "@/lib/services/circles";
 import { listVenueLinkSubmissions, reviewVenueLink } from "@/lib/services/venue-link-submissions";
 import { completeVenueReview } from "@/lib/services/venue-review";
-import { createSecondUser, createTestContext } from "./helpers";
+import { createSecondUser, createTestContext, joinCircle } from "./helpers";
 
 describe("venue-link submission repository", () => {
   it("queues a link with extracted coordinates and records its review", async () => {
@@ -45,7 +45,7 @@ describe("venue-link submission repository", () => {
     const { repos, userId } = await createTestContext();
     const reviewerId = await createSecondUser(repos, "reviewer@example.com");
     const circleId = await createSharedCircle(userId, "Food friends", repos);
-    await addCircleMember(userId, circleId, "reviewer@example.com", repos);
+    await joinCircle(userId, circleId, "reviewer@example.com", repos);
     const link = "https://www.google.com/maps/place/Example/@35.1707054,33.3761561,17z";
 
     const existing = await createManualPlace(userId, {
