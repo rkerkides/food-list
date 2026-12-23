@@ -153,7 +153,7 @@ export const CASES: CaseSpec[] = [
     await s.page.locator("#visits").getByRole("button", { name: "Edit" }).click();
     t.expect((await s.field("Spend per person").inputValue()) === "30", "wrong-value", "editing a visit does not start from what was saved");
     t.expect((await s.dialog().getByRole("button", { name: "No", exact: true }).getAttribute("aria-pressed")) === "true", "wrong-value", "editing a visit loses the answer to “Would I go back?”");
-    await s.shot("edit-visit");
+    await s.dialog().getByRole("button", { name: "No", exact: true }).scrollIntoViewIfNeeded(); await s.shot("edit-visit", false);
     await s.fillVisit({ rating: 5, spend: "31.25" }); await s.saveVisit(); await s.goto(s.path());
     text = await s.main();
     t.expect(/5\.0/.test(text) && text.includes("Soup"), "data-lost", "editing a visit loses its rating or dishes", text.slice(0, 200));
