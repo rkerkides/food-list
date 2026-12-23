@@ -69,7 +69,7 @@ export default async function PlaceDetailPage({
   const canAddToReviewQueue = linkedVenueCandidates.some((candidate) => candidate.placeId === place.id);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 [overflow-wrap:anywhere]">
       <Link
         href="/places"
         className="inline-flex min-h-9 items-center gap-1.5 text-sm text-ink-muted transition hover:text-ink"
@@ -105,7 +105,7 @@ export default async function PlaceDetailPage({
           <header className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="default">{CATEGORY_LABELS[place.category]}</Badge>
-              {place.status !== "saved" ? (
+              {place.status !== "saved" && !(place.status === "wishlist" && visited) ? (
                 <Badge variant={place.status === "favourite" ? "clay" : "olive"}>
                   {STATUS_LABELS[place.status]}
                 </Badge>
@@ -159,7 +159,7 @@ export default async function PlaceDetailPage({
               {canEdit ? (
                 <>
                   {!isOwner ? (
-                    <Badge variant="outline">Shared by another circle member · editable</Badge>
+                    <Badge variant="outline">Shared by {place.sharedBy ?? "a circle member"} · you can edit</Badge>
                   ) : null}
                   <LogVisitDialog
                     placeId={place.id}
@@ -175,7 +175,7 @@ export default async function PlaceDetailPage({
                   <EditPlaceDialog place={place} canAddToReviewQueue={canAddToReviewQueue} />
                 </>
               ) : (
-                <Badge variant="outline">Shared by another circle member · read-only</Badge>
+                <Badge variant="outline">Shared by {place.sharedBy ?? "a circle member"} · read-only</Badge>
               )}
               <Button asChild variant="outline">
                 <a href={mapLink} target="_blank" rel="noreferrer">
@@ -194,7 +194,7 @@ export default async function PlaceDetailPage({
             <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-surface px-4 py-3 text-sm">
               <span className="inline-flex items-center gap-2">
                 <span className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
-                  Mine
+                  {place.sharedBy ?? "Mine"}
                 </span>
                 {place.stats.personalRating != null ? (
                   <Stars value={place.stats.personalRating} showValue />
@@ -223,7 +223,7 @@ export default async function PlaceDetailPage({
                   <span className="hidden h-4 w-px bg-line sm:block" />
                   <span className="inline-flex items-center gap-1.5 text-ink-soft">
                     <Sparkles className="size-3.5 text-clay-600" />
-                    You rate similar places {formatRating(preferenceAverage)}
+                    Similar places average {formatRating(preferenceAverage)}
                   </span>
                 </>
               ) : null}
@@ -232,17 +232,17 @@ export default async function PlaceDetailPage({
 
           <VenueReviewContradictions placeId={place.id} contradictions={contradictions} />
 
-          <RecommendationDataPrompt
+          {canEdit ? <RecommendationDataPrompt
             place={place}
             hasVisited={visited}
             hasDishes={items.length > 0}
             lastSpend={lastSpend}
             canEdit={canEdit}
             canAddToReviewQueue={canAddToReviewQueue}
-          />
+          /> : null}
 
           <section className="space-y-3">
-            <h2 className="font-display text-2xl font-semibold">My highlights</h2>
+            <h2 className="font-display text-2xl font-semibold">{place.sharedBy ? "Highlights" : "My highlights"}</h2>
             <HighlightsGrid items={items} visits={visits} />
           </section>
 
@@ -327,7 +327,11 @@ export default async function PlaceDetailPage({
                 <Receipt className="size-4 shrink-0 text-ink-muted" />
                 <span>
                   {formatBudgetRange(budget.min, budget.max, { approximate: budget.approximate })}
-                  <span className="block text-xs text-ink-muted">{budget.label}</span>
+                  {budget.source !== "unknown" ? (
+                    <span className="block text-xs text-ink-muted">
+                      {place.sharedBy && budget.source === "manual" ? `Set by ${place.sharedBy}` : budget.label}
+                    </span>
+                  ) : null}
                 </span>
               </p>
 
@@ -428,11 +432,11 @@ export default async function PlaceDetailPage({
 
           <Card className="space-y-3 p-5">
             <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
-              Your notes
+              {place.sharedBy ? `${place.sharedBy}’s notes` : "Your notes"}
             </p>
             {place.savedReason ? (
               <p className="text-sm text-ink-soft">
-                <span className="font-medium text-ink">Why I saved it: </span>
+                <span className="font-medium text-ink">{place.sharedBy ? "Why it was saved: " : "Why I saved it: "}</span>
                 {place.savedReason}
               </p>
             ) : null}
@@ -449,7 +453,7 @@ export default async function PlaceDetailPage({
             ) : null}
             {!place.savedReason && !place.note && place.tags.length === 0 ? (
               <p className="text-sm text-ink-muted">
-                Nothing yet. Use Edit to add why you saved it or a note for next time.
+                {canEdit ? "Nothing yet. Use Edit to add why you saved it or a note for next time." : "Nothing yet."}
               </p>
             ) : null}
             <p className="text-xs text-ink-muted">Saved {formatDate(place.savedAt)}</p>
@@ -457,7 +461,7 @@ export default async function PlaceDetailPage({
 
           <Card className="space-y-3 p-5">
             <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
-              Your numbers
+              {place.sharedBy ? `${place.sharedBy}’s numbers` : "Your numbers"}
             </p>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <Stat label="Visits" value={String(place.stats.visitCount)} />
@@ -487,7 +491,7 @@ export default async function PlaceDetailPage({
             </dl>
             {place.expectedSpendMin != null && place.budgetSource === "manual" ? (
               <p className="text-xs text-ink-muted">
-                Your expected spend overrides the provider estimate.
+                {place.sharedBy ? "Set by hand, not a venue estimate." : "Your expected spend replaces the venue’s estimate."}
               </p>
             ) : null}
           </Card>
@@ -520,7 +524,7 @@ export default async function PlaceDetailPage({
             <Card className="p-5">
               <p className="text-sm text-ink-muted">
                 No coordinates saved for this place, so it is not shown on the map. You can add an
-                address in Edit and refresh from the provider.
+                Google Maps link in Edit.
               </p>
             </Card>
           )}
@@ -548,7 +552,7 @@ export default async function PlaceDetailPage({
                 href={osmDetails.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-clay-700 hover:underline"
+                className="inline-flex min-h-6 items-center gap-1 text-xs font-medium text-clay-700 hover:underline"
               >
                 View source on OpenStreetMap
                 <ExternalLink className="size-3" />
@@ -588,7 +592,7 @@ function RecommendationDataPrompt({
   const missingVenueSignals = [
     place.cuisines.length === 0 ? "cuisine" : null,
     !place.area && !place.city && place.latitude == null ? "location" : null,
-    place.expectedSpendMin == null && place.expectedSpendMax == null && place.priceLevel == null
+    lastSpend == null && place.expectedSpendMin == null && place.expectedSpendMax == null && place.priceLevel == null
       ? "expected spend"
       : null,
   ].filter((value): value is string => Boolean(value));

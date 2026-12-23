@@ -89,7 +89,7 @@ export default async function MapPage({
           description="Save a place and it will appear on the map with its address and coordinates."
         />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
           <MapCanvas
             points={points}
           />

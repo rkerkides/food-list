@@ -141,7 +141,7 @@ function valuesEqual(a: unknown, b: unknown): boolean {
 
 export interface DuplicateMatch {
   place: Place;
-  reason: "provider_id" | "same_name_address" | "same_name_nearby";
+  reason: "provider_id" | "same_name_address" | "same_name_nearby" | "same_name_only";
   distanceMetres: number | null;
 }
 
@@ -175,6 +175,7 @@ export function findDuplicate(
     }
   }
 
+  let possible: DuplicateMatch | null = null;
   for (const place of existing) {
     if (normalizeName(place.name) !== normalisedName) continue;
 
@@ -190,9 +191,13 @@ export function findDuplicate(
     ) {
       return { place, reason: "same_name_address", distanceMetres: null };
     }
+    // Nothing tells the two apart: worth asking the user, not enough to merge them.
+    if (distance === null && (!candidate.city || !place.city)) {
+      possible ??= { place, reason: "same_name_only", distanceMetres: null };
+    }
   }
 
-  return null;
+  return possible;
 }
 
 function metresBetween(

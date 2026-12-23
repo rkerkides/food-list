@@ -57,7 +57,7 @@ export function CuisineCatalogManager({ initial }: { initial: { id: string; name
       </p>
       {error ? <Alert variant="error">{error}</Alert> : null}
       <div className="flex gap-2">
-        <Input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="e.g. Ethiopian" maxLength={50} />
+        <Input aria-label="New cuisine name" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="e.g. Ethiopian" maxLength={50} />
         <Button type="button" variant="outline" onClick={add} disabled={!newName.trim() || pending !== null}>
           <Plus className="size-4" />
           Add

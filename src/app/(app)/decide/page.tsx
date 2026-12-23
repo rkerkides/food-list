@@ -93,7 +93,7 @@ export default async function DecidePage({
         </p>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-start">
         <Card className="p-4 sm:p-5 lg:sticky lg:top-24">
           <DecideForm options={options} initial={formState} />
         </Card>

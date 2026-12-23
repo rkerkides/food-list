@@ -64,8 +64,7 @@ export function DemoResetButton({ isDemo }: { isDemo: boolean }) {
 export function AuthenticatedOnly() {
   return (
     <p className="w-full text-xs text-ink-muted">
-      Your visits, ratings and notes are yours: external refreshes never overwrite fields you have
-      edited, and inferred preferences are recomputed from scratch each time.
+      Refreshing a place never overwrites details you edited yourself.
     </p>
   );
 }

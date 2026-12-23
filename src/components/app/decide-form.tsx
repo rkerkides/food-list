@@ -380,7 +380,7 @@ export function DecideForm({
         </div>
       </div>
 
-      <div className="grid gap-3 rounded-2xl bg-surface-muted p-4 sm:grid-cols-2">
+      <div className="grid gap-x-10 gap-y-3 rounded-2xl bg-surface-muted p-4 sm:grid-cols-2">
         <ToggleRow
           label="Open now"
           checked={state.openNow}

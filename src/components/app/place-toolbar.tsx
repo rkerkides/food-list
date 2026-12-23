@@ -57,7 +57,7 @@ export function PlaceToolbar({ count }: { count: number }) {
           onChange={(event) =>
             setParam("sort", event.target.value === "recommendation" ? null : event.target.value)
           }
-          className="h-9 w-auto min-w-36 text-xs"
+          className="h-9 w-auto max-w-48 min-w-36 sm:max-w-64 sm:text-xs"
           aria-label="Sort places"
         >
           {Object.entries(SORT_LABELS)

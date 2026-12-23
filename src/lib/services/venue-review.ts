@@ -1,5 +1,5 @@
 import type { Repositories } from "@/lib/data/repositories";
-import { findDuplicate } from "@/lib/domain/place-merge";
+import { findDuplicate, type DuplicateMatch } from "@/lib/domain/place-merge";
 import type { Place, PlaceCategory } from "@/lib/domain/types";
 import { newId } from "@/lib/utils/ids";
 import { validateCuisines } from "./cuisines";
@@ -61,7 +61,7 @@ export async function completeVenueReview(
     providerPlaceId: null,
   };
   const existing = places.find((place) => place.googleMapsUrl === submission.googleMapsUrl)
-    ?? findDuplicate(candidate, places)?.place;
+    ?? certainDuplicate(findDuplicate(candidate, places));
 
   if (!existing) {
     const created = await createManualPlace(submission.userId, {
@@ -76,6 +76,7 @@ export async function completeVenueReview(
       expectedSpendMin: details.expectedSpendMin,
       expectedSpendMax: details.expectedSpendMax,
       note: submission.note,
+      force: true, // a certain duplicate was merged above
     }, repo);
     if (created.status !== "created") return { status: "duplicate" };
     await repo.venueLinkSubmissions.update(submission.id, reviewerId, { status: "completed", reviewNote });
@@ -179,4 +180,9 @@ function equal(a: unknown, b: unknown) { return JSON.stringify(a) === JSON.strin
 function display(value: unknown) { return Array.isArray(value) ? value.join(", ") : String(value ?? "—"); }
 function isContradiction(value: unknown): value is VenueReviewContradiction {
   return Boolean(value && typeof value === "object" && typeof (value as VenueReviewContradiction).id === "string" && typeof (value as VenueReviewContradiction).field === "string");
+}
+
+/** A shared name alone is not enough to write a review into someone's existing place. */
+function certainDuplicate(match: DuplicateMatch | null) {
+  return match && match.reason !== "same_name_only" ? match.place : undefined;
 }

@@ -68,10 +68,36 @@ export const AREA_ALIASES: Record<string, string> = {
   κερυνεια: "Kyrenia",
 };
 
-/** The word itself plus the English place name it stands for, folded for searching. */
+/** One spelling per known area, so "Στρόβολος" and "Strovolos" are one filter and not two. */
+export function canonicalArea(area: string | null): string | null {
+  return area ? (AREA_ALIASES[foldText(area)] ?? area) : null;
+}
+
+/** Everyday Greek food words, for a catalogue that describes food in English. */
+const FOOD_WORDS: Record<string, string> = {
+  ψαρι: "fish",
+  ψαρια: "fish",
+  θαλασσινα: "seafood",
+  κρεασ: "grill",
+  κοτοπουλο: "chicken",
+  πιτσα: "pizza",
+  μακαρονια: "pasta",
+  σουσι: "sushi",
+  καφε: "coffee",
+  καφεσ: "coffee",
+  παγωτο: "ice cream",
+  γλυκα: "dessert",
+  πρωινο: "breakfast",
+  ιταλικο: "italian",
+  κινεζικο: "chinese",
+  ινδικο: "indian",
+};
+
+/** The word itself plus the English place or food word it stands for, folded for searching. */
 export function searchVariants(token: string): string[] {
-  const place = AREA_ALIASES[foldText(token)];
-  return place && foldText(place) !== token ? [token, foldText(place)] : [token];
+  const word = foldText(token);
+  const other = foldText(AREA_ALIASES[word] ?? FOOD_WORDS[word] ?? token);
+  return other === word ? [token] : [token, other];
 }
 
 const EARTH_RADIUS_KM = 6371;

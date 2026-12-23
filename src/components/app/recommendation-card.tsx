@@ -47,6 +47,7 @@ export function RecommendationCard({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {place.sharedBy ? <p className="text-xs text-ink-muted">Shared by {place.sharedBy}</p> : null}
             </div>
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-clay-100 bg-clay-50 px-3 py-1 text-sm font-semibold text-clay-800">
               <TrendingUp className="size-3.5" />
@@ -84,7 +85,7 @@ export function RecommendationCard({
             ) : null}
             {liked.length > 0 ? (
               <span className="truncate">
-                You liked: {liked.slice(0, 2).map((item) => item.name).join(", ")}
+                {place.sharedBy ? `${place.sharedBy} liked` : "You liked"}: {liked.slice(0, 2).map((item) => item.name).join(", ")}
               </span>
             ) : null}
           </div>

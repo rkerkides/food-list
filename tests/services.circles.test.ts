@@ -10,7 +10,9 @@ import {
   removeCircleMember,
   respondToCircleInvitation,
 } from "@/lib/services/circles";
+import { loadTasteInsights } from "@/lib/services/insights";
 import { loadUserLibrary } from "@/lib/services/library";
+import { recommend } from "@/lib/services/recommendations";
 import {
   canEditSharedContent,
   isSharedContentEditableByGroup,
@@ -46,6 +48,17 @@ describe("shared circles", () => {
       "Friend's Mexican Place",
       "My Greek Place",
     ]);
+    const byName = new Map(combined.places.map((place) => [place.name, place]));
+    expect(byName.get("Friend's Mexican Place")?.sharedBy).toBeTruthy();
+    expect(byName.get("My Greek Place")?.sharedBy).toBeUndefined();
+    // Suggestions use everyone's ratings, but only the friend rated the friend's place.
+    const outcome = await recommend(ctx.userId, {}, { repos: ctx.repos });
+    const suggestion = outcome.recommendations.find((entry) => entry.place.id === theirs.place.id);
+    expect(suggestion).toBeDefined();
+    expect(suggestion!.reasons.map((reason) => reason.label).join(" | ")).not.toMatch(/\b[Yy]ou\b/);
+    // The taste profile is personal.
+    expect((await loadTasteInsights(ctx.userId, { repos: ctx.repos })).visitCount).toBe(1);
+
     expect(combined.preferences.ratedVisitCount).toBe(2);
     expect(combined.preferences.cuisineAffinity.mexican.average).toBe(5);
 

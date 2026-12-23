@@ -1,7 +1,7 @@
 import { ensureMigrations, getDb, type SqlClient } from "@/lib/db";
 import { decodeJson } from "@/lib/db/sql-client";
 import { normalizeCuisineList } from "@/lib/domain/cuisines";
-import { searchVariants } from "@/lib/domain/geo";
+import { canonicalArea, searchVariants } from "@/lib/domain/geo";
 import { parseOsmOpeningHours } from "@/lib/domain/opening-hours";
 import type { PlaceCategory, PlaceSearchResult } from "@/lib/domain/types";
 import { normalizeWebUrl } from "@/lib/utils/url";
@@ -98,7 +98,7 @@ function toResult(row: OsmPlaceRow): PlaceSearchResult {
     cuisines: normalizeCuisineList(decodeJson<string[]>(row.cuisines, [])),
     address: row.address,
     city: row.city,
-    area: row.area,
+    area: canonicalArea(row.area),
     district: row.district,
     latitude: Number(row.latitude),
     longitude: Number(row.longitude),

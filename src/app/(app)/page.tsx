@@ -173,9 +173,9 @@ export default async function HomePage() {
         <Section
           title="Recently saved"
           subtitle="Added to your list, not tried yet"
-          action={{ label: "All places", href: "/places?visitState=unvisited" }}
+          action={{ label: "See all", href: "/places?visitState=unvisited" }}
         >
-          <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
+          <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
             {data.recentlySaved.slice(0, 6).map((place) => (
               <PlaceCard
                 key={place.id}
@@ -187,12 +187,12 @@ export default async function HomePage() {
         </Section>
       ) : null}
 
-      <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[1.15fr_1fr]">
         {data.wantToTry.length > 0 ? (
           <Section
             title="Want to try"
             subtitle="Your highest-interest unvisited places"
-            action={{ label: "Wishlist", href: "/places?wishlist=1" }}
+            action={{ label: "See all", href: "/places?wishlist=1" }}
           >
             <Card className="divide-y divide-line">
               {data.wantToTry.map((place) => (
@@ -233,7 +233,7 @@ export default async function HomePage() {
         <Section
           title="Recent visits"
           subtitle="What you have been eating lately"
-          action={{ label: "Places", href: "/places?visitState=visited&sort=recently_visited" }}
+          action={{ label: "See all", href: "/places?visitState=visited&sort=recently_visited" }}
         >
           {data.recentVisits.length === 0 ? (
             <EmptyState
@@ -294,7 +294,7 @@ export default async function HomePage() {
         <Section
           title="Rediscover"
           subtitle="Places you liked, but have not been back to in a while"
-          action={{ label: "Longest since visit", href: "/places?sort=longest_since_visit" }}
+          action={{ label: "See all", href: "/places?sort=longest_since_visit" }}
         >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {data.rediscover.map((place) => (
@@ -327,7 +327,7 @@ export default async function HomePage() {
           subtitle="The dishes worth going back for"
           action={{ label: "Your taste", href: "/profile" }}
         >
-          <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
+          <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
             {data.highlights.slice(0, 6).map(({ item, place }) => (
               <Link
                 key={item.id}

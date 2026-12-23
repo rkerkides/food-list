@@ -208,6 +208,8 @@ export interface PlaceStats {
 
 export interface PlaceWithStats extends Place {
   stats: PlaceStats;
+  /** First name of the circle member whose place this is; unset when it is the viewer's own. */
+  sharedBy?: string;
 }
 
 export interface PlaceSearchResult {

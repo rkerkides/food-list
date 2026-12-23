@@ -36,7 +36,7 @@ export async function loadTasteInsights(
   userId: string,
   options: { repos?: Repositories } = {},
 ): Promise<TasteInsights> {
-  const library = await loadUserLibrary(userId, { repos: options.repos });
+  const library = await loadUserLibrary(userId, { repos: options.repos, includeShared: false });
   const { preferences, visits, places } = library;
 
   const cuisines = toRows(preferences.cuisineAffinity, (key) => titleCase(key));
@@ -75,14 +75,15 @@ export async function loadTasteInsights(
   }
 
   const disclaimers: string[] = [];
-  if (visits.length < 8) {
+  if (visits.length >= 3 && visits.length < 8) {
     disclaimers.push(
       "With fewer than 8 visits these patterns are indicative, not conclusions. They get sharper as you log more.",
     );
   }
-  if (preferences.ratedVisitCount < visits.length) {
+  const unrated = visits.length - preferences.ratedVisitCount;
+  if (unrated > 0) {
     disclaimers.push(
-      `${visits.length - preferences.ratedVisitCount} of your visits have no rating yet — adding one sharpens recommendations.`,
+      `${unrated} of your ${visits.length} ${visits.length === 1 ? "visit" : "visits"} ${unrated === 1 ? "has" : "have"} no rating yet. Adding one sharpens recommendations.`,
     );
   }
 

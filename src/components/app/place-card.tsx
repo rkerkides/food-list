@@ -51,7 +51,7 @@ export function PlaceCard({
           className={cn("transition duration-500 group-hover:scale-[1.025]", compact ? "aspect-[16/9]" : undefined)}
         />
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-          {place.status === "wishlist" || place.status === "favourite" ? (
+          {(place.status === "wishlist" && place.stats.visitCount === 0) || place.status === "favourite" ? (
             <Badge variant={place.status === "favourite" ? "clay" : "ink"} size="sm">
               {STATUS_LABELS[place.status]}
             </Badge>
@@ -81,6 +81,7 @@ export function PlaceCard({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {place.sharedBy ? <p className="text-xs text-ink-muted">Shared by {place.sharedBy}</p> : null}
         </div>
 
         {reasons?.length ? (
@@ -100,7 +101,7 @@ export function PlaceCard({
               <>
                 <Star className="size-3.5 fill-star text-star" />
                 {formatRating(place.stats.personalRating)}
-                <span className="text-xs font-normal text-ink-muted">yours</span>
+                <span className="text-xs font-normal text-ink-muted">{place.sharedBy ? `by ${place.sharedBy}` : "yours"}</span>
               </>
             ) : place.publicRating != null ? (
               <>

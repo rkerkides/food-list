@@ -113,6 +113,12 @@ describe("duplicate detection", () => {
     expect(match?.reason).toBe("same_name_nearby");
   });
 
+  it("asks about a same-name place when nothing tells the two apart", () => {
+    const existing = [makePlace({ id: "plc_d", name: "Tocayo Cocina", city: null, latitude: null, longitude: null })];
+    const candidate = { name: "Tocayo Cocina", provider: "manual" as const };
+    expect(findDuplicate(candidate, existing)?.reason).toBe("same_name_only");
+  });
+
   it("ignores a same-name venue in another city", () => {
     const existing = [
       makePlace({

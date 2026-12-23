@@ -1,4 +1,4 @@
-const CACHE = "trapezi-shell-v2";
+const CACHE = "trapezi-shell-v3";
 const OFFLINE_URL = "/offline";
 const APP_SHELL = [
   OFFLINE_URL,

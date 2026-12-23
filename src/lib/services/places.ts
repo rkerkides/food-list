@@ -1,7 +1,7 @@
 import type { Repositories } from "@/lib/data/repositories";
 import { deriveProviderBudget } from "@/lib/domain/budget";
 import { googleMapsCoordinatesFromUrl } from "@/lib/domain/place-links";
-import { findDuplicate, mergeExternalPlaceData } from "@/lib/domain/place-merge";
+import { findDuplicate, type DuplicateMatch, mergeExternalPlaceData } from "@/lib/domain/place-merge";
 import type { AddPlaceInput, ManualPlaceInput, UpdatePlaceInput } from "@/lib/domain/schemas";
 import type { Place, PlaceSearchResult, PlaceStatus } from "@/lib/domain/types";
 import { getPlaceDetails, searchPlaces, type ProviderInfo } from "@/lib/places";
@@ -11,7 +11,7 @@ import { defaultRepositories } from "./library";
 
 export interface DuplicateInfo {
   place: Place;
-  reason: "provider_id" | "same_name_address" | "same_name_nearby";
+  reason: DuplicateMatch["reason"];
   distanceMetres: number | null;
 }
 

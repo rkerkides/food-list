@@ -33,8 +33,8 @@ export function HighlightsGrid({
     return (
       <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-sm text-ink-muted">
         {items.length > 0
-          ? "None of your dishes here is a highlight yet. Dishes you rate 4 or more, or mark as a standout, appear here."
-          : "No dishes logged yet. Add them when you log a visit and they will appear here as your personal highlights."}
+          ? "No highlights yet. Dishes rated 4 or more, or marked as a standout, appear here."
+          : "No dishes logged yet. Dishes added to a visit and rated 4 or more appear here."}
       </p>
     );
   }
@@ -181,8 +181,10 @@ export function VisitTimeline({
           <p className="font-medium">Not visited yet</p>
           <p className="text-sm text-ink-muted text-pretty">
             {place.savedReason
-              ? `You saved it because: “${place.savedReason}”.`
-              : "Log your first visit to start building a history here."}
+              ? `${place.sharedBy ? `${place.sharedBy} saved it` : "You saved it"} because: “${place.savedReason}”.`
+              : canEdit
+                ? "Log your first visit to start building a history here."
+                : "No visits have been logged here."}
           </p>
         </div>
         {canEdit ? <LogVisitDialog placeId={place.id} placeName={place.name} /> : null}

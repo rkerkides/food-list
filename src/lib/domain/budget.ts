@@ -56,8 +56,9 @@ export function estimateFromVisits(
   const median = quantile(spends, 0.5);
   if (spends.length === 1) {
     return {
-      min: Math.max(1, Math.round(median * 0.85)),
-      max: Math.round(median * 1.15),
+      // What was paid, not an invented range around it.
+      min: median,
+      max: median,
       source: "visit_history",
       approximate: true,
       basedOnVisits: 1,
