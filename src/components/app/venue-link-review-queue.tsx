@@ -18,6 +18,8 @@ import {
 import { formatDate } from "@/lib/utils/format";
 import { CheckCircle2, ClipboardList, ExternalLink, Loader2, MapPin } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { amountMessage, parseAmount } from "@/lib/utils/amount";
+import { runAction } from "@/lib/utils/run-action";
 import * as React from "react";
 import type { LinkedVenueReviewCandidate } from "@/lib/services/venue-link-submissions";
 
@@ -88,7 +90,7 @@ function LinkedVenueCard({ venue }: { venue: LinkedVenueReviewCandidate }) {
         {error ? <span className="text-xs text-red-700">{error}</span> : null}
         <Button size="sm" disabled={pending} onClick={async () => {
           setPending(true); setError(null);
-          const result = await enqueueLinkedVenueForReviewAction(venue.placeId);
+          const result = await runAction(() => enqueueLinkedVenueForReviewAction(venue.placeId));
           setPending(false);
           if (result.ok) router.refresh(); else setError(result.error);
         }}>
@@ -117,19 +119,24 @@ function SubmissionCard({ submission }: { submission: VenueLinkSubmission }) {
 
   async function submitReview(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
     setError(null);
+    const [min, max] = [parseAmount(budgetMin), parseAmount(budgetMax)];
+    if (!min.ok || !max.ok) {
+      setError(amountMessage("Budget"));
+      return;
+    }
+    setPending(true);
     const outcome = status === "completed"
-      ? await completeVenueLinkReviewAction(submission.id, {
+      ? await runAction(() => completeVenueLinkReviewAction(submission.id, {
           name,
           category: category || null,
           cuisines: cuisines.split(",").map((value) => value.trim()).filter(Boolean),
           address: address.trim() || null,
           area: area.trim() || null,
-          expectedSpendMin: numberOrNull(budgetMin),
-          expectedSpendMax: numberOrNull(budgetMax),
-        }, reviewNote.trim().length ? reviewNote.trim() : null)
-      : await reviewVenueLinkAction(submission.id, status, reviewNote.trim().length ? reviewNote.trim() : null);
+          expectedSpendMin: min.value,
+          expectedSpendMax: max.value,
+        }, reviewNote.trim().length ? reviewNote.trim() : null))
+      : await runAction(() => reviewVenueLinkAction(submission.id, status, reviewNote.trim().length ? reviewNote.trim() : null));
     setPending(false);
     if (!outcome.ok) {
       setError(outcome.error);
@@ -252,9 +259,4 @@ function suggestedVenueName(url: string) {
     const match = new URL(url).pathname.match(/\/place\/([^/]+)/);
     return match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : "";
   } catch { return ""; }
-}
-
-function numberOrNull(value: string) {
-  const parsed = Number(value.replace(",", "."));
-  return value.trim() && Number.isFinite(parsed) ? parsed : null;
 }

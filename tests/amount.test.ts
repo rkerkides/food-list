@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AmountError, parseAmount, readAmount } from "@/lib/utils/amount";
+import { amountMessage, parseAmount } from "@/lib/utils/amount";
 import { formatBudgetRange, formatEur } from "@/lib/utils/format";
 
 describe("parseAmount", () => {
@@ -13,8 +13,7 @@ describe("parseAmount", () => {
   );
 
   it("names the field in the message", () => {
-    expect(() => readAmount("15-20", "Spend per person")).toThrow(AmountError);
-    expect(() => readAmount("15-20", "Spend per person")).toThrow(/^Spend per person needs a single amount/);
+    expect(amountMessage("Spend per person")).toMatch(/^Spend per person needs a single amount/);
   });
 });
 

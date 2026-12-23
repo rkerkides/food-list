@@ -308,6 +308,7 @@ describe("reviewVenueLinkAction", () => {
     const { repos, userId } = await setup();
     const submission = await queueSubmission(repos, userId);
     expect(await reviewVenueLinkAction(submission.id, "in_review", "n".repeat(1000))).toEqual({ ok: true });
+    expect(await reviewVenueLinkAction(submission.id, "completed", null)).toMatchObject({ ok: false });
     expect(await repos.venueLinkSubmissions.findById(submission.id)).toMatchObject({ status: "in_review", reviewNote: "n".repeat(1000) });
   });
 });

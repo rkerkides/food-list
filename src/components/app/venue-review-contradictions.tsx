@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { VenueReviewContradiction } from "@/lib/services/venue-review";
 import { AlertTriangle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { runAction } from "@/lib/utils/run-action";
 import * as React from "react";
 
 export function VenueReviewContradictions({
@@ -39,7 +40,7 @@ export function VenueReviewContradictions({
               aria-label={`Dismiss ${item.field} reference`}
               onClick={async () => {
                 setPending(item.id);
-                const result = await dismissVenueReviewContradictionAction(placeId, item.id);
+                const result = await runAction(() => dismissVenueReviewContradictionAction(placeId, item.id));
                 setPending(null);
                 if (result.ok) router.refresh();
               }}

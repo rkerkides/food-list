@@ -12,13 +12,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PLACE_CATEGORIES, CATEGORY_LABELS, CYPRUS_CITIES } from "@/lib/domain/types";
 import type { PlaceCategory, PlaceSearchResult, PlaceStatus } from "@/lib/domain/types";
 import type { ProviderInfo } from "@/lib/places";
 import { cn } from "@/lib/utils/cn";
-import { formatBudgetRange, formatRating } from "@/lib/utils/format";
+import { runAction } from "@/lib/utils/run-action";
+import { formatRating } from "@/lib/utils/format";
 import { ArrowLeft, Check, Loader2, MapPin, Plus, Search, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -154,7 +156,7 @@ export function AddPlaceDialog({
     setSubmitError(null);
     setDuplicate(null);
 
-    const outcome = await addPlaceAction({
+    const outcome = await runAction(() => addPlaceAction({
       result: selected,
       name: readString(form.get("name")) ?? selected.name,
       category: readCategory(form.get("category")),
@@ -164,20 +166,20 @@ export function AddPlaceDialog({
       googleMapsUrl: readString(form.get("googleMapsUrl")),
       cuisines: detailsCuisines,
       tags: readList(form.get("tags")),
-      expectedSpendMin: readNumber(form.get("expectedSpendMin")),
-      expectedSpendMax: readNumber(form.get("expectedSpendMax")),
+      expectedSpendMin: readString(form.get("expectedSpendMin")),
+      expectedSpendMax: readString(form.get("expectedSpendMax")),
       note: readString(form.get("note")),
       savedReason: readString(form.get("savedReason")),
       status: readStatus(form.get("status")),
       force,
-    });
+    }));
 
     setSubmitting(false);
     if (outcome.ok) {
       finish(outcome.placeId);
       return;
     }
-    if (outcome.code === "duplicate" && outcome.duplicate) {
+    if ("code" in outcome && outcome.code === "duplicate" && outcome.duplicate) {
       setDuplicate(outcome.duplicate);
       return;
     }
@@ -191,7 +193,7 @@ export function AddPlaceDialog({
     setSubmitError(null);
     setDuplicate(null);
 
-    const outcome = await createManualPlaceAction({
+    const outcome = await runAction(() => createManualPlaceAction({
       name: readString(form.get("name")) ?? "",
       category: readCategory(form.get("category")) ?? "restaurant",
       city: (readString(form.get("city")) as never) ?? null,
@@ -200,20 +202,20 @@ export function AddPlaceDialog({
       googleMapsUrl: readString(form.get("googleMapsUrl")),
       cuisines: manualCuisines,
       tags: readList(form.get("tags")),
-      expectedSpendMin: readNumber(form.get("expectedSpendMin")),
-      expectedSpendMax: readNumber(form.get("expectedSpendMax")),
+      expectedSpendMin: readString(form.get("expectedSpendMin")),
+      expectedSpendMax: readString(form.get("expectedSpendMax")),
       note: readString(form.get("note")),
       savedReason: readString(form.get("savedReason")),
       status: readStatus(form.get("status")),
       force: Boolean(duplicate),
-    });
+    }));
 
     setSubmitting(false);
     if (outcome.ok) {
       finish(outcome.placeId);
       return;
     }
-    if (outcome.code === "duplicate" && outcome.duplicate) {
+    if ("code" in outcome && outcome.code === "duplicate" && outcome.duplicate) {
       setDuplicate(outcome.duplicate);
       return;
     }
@@ -226,10 +228,10 @@ export function AddPlaceDialog({
     setSubmitting(true);
     setSubmitError(null);
 
-    const outcome = await submitVenueLinkAction({
+    const outcome = await runAction(() => submitVenueLinkAction({
       googleMapsUrl: readString(form.get("googleMapsUrl")) ?? "",
       note: readString(form.get("note")),
-    });
+    }));
 
     setSubmitting(false);
     if (!outcome.ok) {
@@ -310,6 +312,8 @@ export function AddPlaceDialog({
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
                 <Input
                   ref={inputRef}
+                  data-transient
+                  aria-label="Search for a place"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Tocayo, brunch Strovolos, pizza Engomi…"
@@ -321,7 +325,7 @@ export function AddPlaceDialog({
                 ) : null}
               </div>
 
-              <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              <div className="no-scrollbar scroll-fade -mx-1 flex gap-2 overflow-x-auto px-1 pr-10 pb-1 sm:[mask-image:none]">
                 {CITY_FILTERS.map((option) => (
                   <button
                     key={option || "all"}
@@ -386,8 +390,8 @@ export function AddPlaceDialog({
                         ) : null}
                       </span>
                       <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-ink-muted">
-                        <MapPin className="size-3" />
-                        {result.address ?? result.city ?? "Cyprus"}
+                        <MapPin className="size-3 shrink-0" />
+                        <span className="truncate">{describeLocation(result)}</span>
                       </span>
                       <span className="mt-1 flex items-center gap-2 text-xs text-ink-soft">
                         {result.publicRating != null ? (
@@ -396,9 +400,10 @@ export function AddPlaceDialog({
                             {formatRating(result.publicRating)}
                           </span>
                         ) : null}
-                        <span className="capitalize">{CATEGORY_LABELS[result.category]}</span>
-                        {result.externalMeta?.priceRange ? null : null}
-                      </span>
+                        <span className="truncate">
+                          {[CATEGORY_LABELS[result.category], ...result.cuisines.slice(0, 2)].join(" · ")}
+                        </span>
+                                              </span>
                     </span>
                   </button>
                 ))}
@@ -453,11 +458,12 @@ export function AddPlaceDialog({
                     Paste the exact Google Maps place link. We will retain its coordinates when
                     available, then review and populate the venue details.
                   </Alert>
-                  {submitError ? <Alert variant="error">{submitError}</Alert> : null}
+                  {submitError ? <FormError>{submitError}</FormError> : null}
                   <Field label="Google Maps link" hint="Use a link for a specific place, not a search page.">
                     <Input
                       name="googleMapsUrl"
-                      type="url"
+                      inputMode="url"
+                      autoCapitalize="none"
                       required
                       autoFocus
                       placeholder="https://www.google.com/maps/place/..."
@@ -522,13 +528,8 @@ export function AddPlaceDialog({
                   visit, add your own rating and at least one dish to teach Trapezi your taste.
                 </Alert>
 
-                {duplicate ? (
-                  <Alert variant="error" title="Possible duplicate">
-                    You already saved <strong>{duplicate.name}</strong>. Submit again to save it as a
-                    separate entry, or open the existing one from your places list.
-                  </Alert>
-                ) : null}
-                {submitError ? <Alert variant="error">{submitError}</Alert> : null}
+                {duplicate ? <DuplicateNotice duplicate={duplicate} /> : null}
+                {submitError ? <FormError>{submitError}</FormError> : null}
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Name">
@@ -568,13 +569,14 @@ export function AddPlaceDialog({
                 >
                   <Input
                     name="googleMapsUrl"
-                    type="url"
+                    inputMode="url"
+                    autoCapitalize="none"
                     placeholder="https://www.google.com/maps/place/..."
                   />
                 </Field>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Expected spend from" hint="€ per person — for budget matching">
+                  <Field label="Expected spend from" hint="In euro, per person.">
                     <Input
                       name="expectedSpendMin"
                       inputMode="decimal"
@@ -582,7 +584,7 @@ export function AddPlaceDialog({
                       defaultValue={estimateFromLevel(selected.priceLevel)?.min ?? ""}
                     />
                   </Field>
-                  <Field label="Expected spend to" hint="€ per person">
+                  <Field label="Expected spend to" hint="In euro, per person.">
                     <Input
                       name="expectedSpendMax"
                       inputMode="decimal"
@@ -630,13 +632,8 @@ export function AddPlaceDialog({
           {step === "manual" ? (
             <form onSubmit={handleManualSubmit}>
               <DialogBody className="space-y-4">
-                {duplicate ? (
-                  <Alert variant="error" title="Possible duplicate">
-                    You already saved <strong>{duplicate.name}</strong>. Submit again to add it
-                    anyway.
-                  </Alert>
-                ) : null}
-                {submitError ? <Alert variant="error">{submitError}</Alert> : null}
+                {duplicate ? <DuplicateNotice duplicate={duplicate} /> : null}
+                {submitError ? <FormError>{submitError}</FormError> : null}
                 <Alert variant="info" title="Give this place useful signals">
                   Add its cuisine, neighbourhood and expected spend now. When you visit, record
                   your rating and a dish or two so recommendations can learn from it.
@@ -656,7 +653,8 @@ export function AddPlaceDialog({
                     </Select>
                   </Field>
                   <Field label="City">
-                    <Select name="city" defaultValue="Nicosia">
+                    <Select name="city" defaultValue="">
+                      <option value="">Not specified</option>
                       {CYPRUS_CITIES.map((option) => (
                         <option key={option} value={option}>
                           {option}
@@ -677,7 +675,8 @@ export function AddPlaceDialog({
                 >
                   <Input
                     name="googleMapsUrl"
-                    type="url"
+                    inputMode="url"
+                    autoCapitalize="none"
                     placeholder="https://www.google.com/maps/place/..."
                   />
                 </Field>
@@ -685,10 +684,10 @@ export function AddPlaceDialog({
                   <CuisinePicker value={manualCuisines} onChange={setManualCuisines} disabled={submitting} />
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Expected spend from" hint="€ per person — for budget matching">
+                  <Field label="Expected spend from" hint="In euro, per person.">
                     <Input name="expectedSpendMin" inputMode="decimal" />
                   </Field>
-                  <Field label="Expected spend to" hint="€ per person">
+                  <Field label="Expected spend to" hint="In euro, per person.">
                     <Input name="expectedSpendMax" inputMode="decimal" />
                   </Field>
                 </div>
@@ -715,13 +714,34 @@ export function AddPlaceDialog({
                 </Button>
                 <Button type="submit" disabled={submitting}>
                   {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-                  Save place
+                  {duplicate ? "Save anyway" : "Save place"}
                 </Button>
               </DialogFooter>
             </form>
           ) : null}
         </DialogContent>
     </Dialog>
+  );
+}
+
+/** Address, area and city without repeats, so two branches of one name can be told apart. */
+function describeLocation(result: PlaceSearchResult): string {
+  const parts: string[] = [];
+  for (const part of [result.address, result.area, result.city]) {
+    if (part && !parts.some((seen) => seen.toLowerCase().includes(part.toLowerCase()))) parts.push(part);
+  }
+  return parts.join(", ") || "Cyprus";
+}
+
+function DuplicateNotice({ duplicate }: { duplicate: DuplicateWarning }) {
+  return (
+    <FormError title="Already on your list?">
+      You saved <strong>{duplicate.name}</strong> before.{" "}
+      <a href={`/places/${duplicate.placeId}`} className="font-medium underline underline-offset-2">
+        Open it
+      </a>
+      , or choose Save anyway to keep both.
+    </FormError>
   );
 }
 
@@ -733,13 +753,6 @@ function readString(value: FormDataEntryValue | null): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed.length === 0 ? null : trimmed;
-}
-
-function readNumber(value: FormDataEntryValue | null): number | null {
-  const raw = readString(value);
-  if (raw === null) return null;
-  const parsed = Number(raw.replace(/[^0-9.,-]/g, "").replace(",", "."));
-  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function readList(value: FormDataEntryValue | null): string[] {
@@ -776,5 +789,3 @@ function estimateFromLevel(level: number | null | undefined): { min: number; max
   };
   return ranges[level] ?? null;
 }
-
-export { formatBudgetRange };

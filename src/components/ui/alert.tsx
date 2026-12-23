@@ -26,7 +26,7 @@ export function Alert({
       )}
     >
       <Icon className="mt-0.5 size-4 shrink-0" />
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
         {title ? <span className="font-semibold">{title}</span> : null}
         {children ? <span className="text-pretty">{children}</span> : null}
       </div>

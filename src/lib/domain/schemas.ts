@@ -6,7 +6,7 @@ import {
   PLACE_STATUSES,
   VISIT_OCCASIONS,
 } from "./types";
-import { parseAmount } from "@/lib/utils/amount";
+import { amountMessage, parseAmount } from "@/lib/utils/amount";
 import { normalizeWebUrl } from "@/lib/utils/url";
 
 const optionalString = z
@@ -55,33 +55,51 @@ const tagList = z
 const cuisineList = z.array(z.string()).max(12, "Choose up to 12 cuisines.").optional();
 
 /** A number, or text a person typed. Text that is not clearly one number is an error, never dropped. */
-const optionalNumber = (min?: number, max?: number, label = "This number") => {
+const numeric = (
+  min: number,
+  max: number,
+  label: string,
+  read: (text: string) => number,
+  unreadable = `${label} needs a single number.`,
+) => {
   const range = `${label} must be between ${min} and ${max}.`;
   return z
-    .union([z.number({ error: `${label} is not a number.` }), z.string()], { error: `${label} is not a number.` })
+    .union([z.number({ error: unreadable }), z.string()], { error: unreadable })
     .transform((value, ctx) => {
-      if (typeof value === "number") return value;
-      if (value.trim() === "") return null;
-      const amount = parseAmount(value);
-      const parsed = amount.ok && amount.value !== null ? amount.value : Number(value.trim());
+      if (typeof value === "string" && value.trim() === "") return null;
+      const parsed = typeof value === "number" ? value : read(value);
       if (Number.isFinite(parsed)) return parsed;
-      ctx.addIssue({ code: "custom", message: `${label} needs a single number.` });
+      ctx.addIssue({ code: "custom", message: unreadable });
       return z.NEVER;
     })
-    .refine((value) => value === null || min === undefined || value >= min, { message: range })
-    .refine((value) => value === null || max === undefined || value <= max, { message: range })
+    .refine((value) => value === null || (value >= min && value <= max), { message: range })
     .nullable()
     .optional();
 };
 
-const optionalInteger = (min?: number, max?: number, label = "This number") =>
+const optionalNumber = (min: number, max: number, label = "This number") => numeric(min, max, label, Number);
+
+const optionalInteger = (min: number, max: number, label: string) =>
   optionalNumber(min, max, label).refine((value) => value == null || Number.isInteger(value), {
     message: `${label} must be a whole number.`,
   });
 
+/** Euro as typed: "24", "12,50", "€1.234,50". */
+const optionalAmount = (max: number, label: string) =>
+  numeric(
+    0,
+    max,
+    label,
+    (text) => {
+      const amount = parseAmount(text);
+      return amount.ok ? (amount.value ?? NaN) : NaN;
+    },
+    amountMessage(label),
+  );
+
 const spendFields = {
-  expectedSpendMin: optionalNumber(0, 2000, "Expected spend"),
-  expectedSpendMax: optionalNumber(0, 2000, "Expected spend"),
+  expectedSpendMin: optionalAmount(2000, "Expected spend"),
+  expectedSpendMax: optionalAmount(2000, "Expected spend"),
 };
 
 export const placeStatusSchema = z.enum(PLACE_STATUSES);
@@ -261,7 +279,7 @@ export const foodItemSchema = z.object({
   rating,
   comment: limitedText("dish comment", LIMITS.comment),
   isHighlight: z.boolean().optional(),
-  price: optionalNumber(0, 2000, "The dish price"),
+  price: optionalAmount(2000, "The dish price"),
 });
 
 /** A real calendar date, no later than tomorrow so time zones never block "today". */
@@ -280,7 +298,7 @@ export const visitSchema = z.object({
   partySize: optionalInteger(1, 50, "The number of people"),
   rating,
   thoughts: limitedText("thoughts", LIMITS.note),
-  spendPerPerson: optionalNumber(0, 5000, "Spend per person"),
+  spendPerPerson: optionalAmount(5000, "Spend per person"),
   wouldReturn: z.boolean().nullable().optional(),
   tags: tagList,
   items: z.array(foodItemSchema).max(30, "Log up to 30 dishes per visit.").default([]),
@@ -312,8 +330,14 @@ export const decideSchema = z.object({
 export const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
   password: z.string().min(8, "Use at least 8 characters").max(200, "Use at most 200 characters"),
-  name: z.string().trim().max(80).optional(),
+  name: z.string().trim().max(80, tooLong("name", 80)).optional(),
 });
+
+/** What the forms send: amounts and links exactly as typed, checked on the server. */
+export type AddPlaceForm = z.input<typeof addPlaceSchema>;
+export type ManualPlaceForm = z.input<typeof manualPlaceSchema>;
+export type UpdatePlaceForm = z.input<typeof updatePlaceSchema>;
+export type VisitForm = z.input<typeof visitSchema>;
 
 export type AddPlaceInput = z.infer<typeof addPlaceSchema>;
 export type ManualPlaceInput = z.infer<typeof manualPlaceSchema>;

@@ -65,7 +65,7 @@ describe("typed text", () => {
 
   it("reads a decimal comma and refuses text that is not one number", () => {
     expect(visit({ spendPerPerson: "12,50" }).data?.spendPerPerson).toBe(12.5);
-    expect(message(visit({ spendPerPerson: "12-15" }))).toBe("Spend per person needs a single number.");
+    expect(message(visit({ spendPerPerson: "12-15" }))).toMatch(/^Spend per person needs a single amount/);
     expect(message(visit({ partySize: 2.5 }))).toBe("The number of people must be a whole number.");
   });
 

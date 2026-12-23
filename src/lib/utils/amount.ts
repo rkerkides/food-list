@@ -21,12 +21,3 @@ export function parseAmount(raw: string | null | undefined): ParsedAmount {
 export function amountMessage(label: string): string {
   return `${label} needs a single amount in euro, like 24 or 12,50.`;
 }
-
-export class AmountError extends Error {}
-
-/** For form handlers: the amount, null when blank, or an AmountError whose message can be shown. */
-export function readAmount(raw: FormDataEntryValue | string | null | undefined, label: string): number | null {
-  const parsed = parseAmount(typeof raw === "string" ? raw : null);
-  if (!parsed.ok) throw new AmountError(amountMessage(label));
-  return parsed.value;
-}

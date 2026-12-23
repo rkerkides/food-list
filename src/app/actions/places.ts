@@ -12,9 +12,9 @@ import {
   VENUE_BUDGET_MESSAGE,
   venueLinkSubmissionSchema,
   venueReviewSchema,
-  type AddPlaceInput,
-  type ManualPlaceInput,
-  type UpdatePlaceInput,
+  type AddPlaceForm,
+  type ManualPlaceForm,
+  type UpdatePlaceForm,
 } from "@/lib/domain/schemas";
 import {
   VENUE_LINK_SUBMISSION_STATUSES,
@@ -57,7 +57,8 @@ export async function enqueueLinkedVenueForReviewAction(placeId: string): Promis
 
 export async function reviewVenueLinkAction(id: string, status: VenueLinkSubmissionStatus, reviewNote: string | null) {
   const user = await requireUser();
-  if (!(VENUE_LINK_SUBMISSION_STATUSES as readonly string[]).includes(status)) {
+  // Completing adds the venue, so it only happens through completeVenueLinkReviewAction.
+  if (!(VENUE_LINK_SUBMISSION_STATUSES as readonly string[]).includes(status) || status === "completed") {
     return { ok: false as const, error: "Choose a valid review status." };
   }
   const note = reviewNoteSchema.safeParse(reviewNote);
@@ -134,7 +135,7 @@ function placeValidationError(issues: { path: PropertyKey[]; message: string }[]
   return issue.message;
 }
 
-export async function addPlaceAction(input: AddPlaceInput): Promise<AddPlaceResult> {
+export async function addPlaceAction(input: AddPlaceForm): Promise<AddPlaceResult> {
   const user = await requireUser();
   const parsed = addPlaceSchema.safeParse(input);
   if (!parsed.success) {
@@ -178,7 +179,7 @@ export async function addPlaceAction(input: AddPlaceInput): Promise<AddPlaceResu
   }
 }
 
-export async function createManualPlaceAction(input: ManualPlaceInput): Promise<AddPlaceResult> {
+export async function createManualPlaceAction(input: ManualPlaceForm): Promise<AddPlaceResult> {
   const user = await requireUser();
   const parsed = manualPlaceSchema.safeParse(input);
   if (!parsed.success) {
@@ -213,7 +214,7 @@ export async function createManualPlaceAction(input: ManualPlaceInput): Promise<
 
 export async function updatePlaceAction(
   placeId: string,
-  input: UpdatePlaceInput,
+  input: UpdatePlaceForm,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await requireUser();
   const parsed = updatePlaceSchema.safeParse(input);
