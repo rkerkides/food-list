@@ -3,17 +3,15 @@ import { filterPreparedPlaces, sortPreparedPlaces, type PlaceFilterQuery } from 
 import { matchPercent, scoreCandidate } from "@/lib/domain/scoring";
 import type { DecideInput } from "@/lib/domain/schemas";
 import type { Recommendation } from "@/lib/domain/types";
-import { resolveAreaCoordinates } from "@/lib/domain/geo";
 import { loadUserLibrary, type UserLibrary } from "./library";
 
 export interface DecideOutcome {
   recommendations: Recommendation[];
-  /** Optional filters that had to be loosened to find anything. */
+  /** Filters dropped to reach these results; empty when they match what was asked. */
   relaxed: string[];
   considered: number;
   message: string | null;
   libraryEmpty: boolean;
-  areaResolved: boolean;
 }
 
 export interface DecideOptions {
@@ -60,25 +58,23 @@ export async function recommend(
       considered: 0,
       message: "Save a few places first and I will be able to suggest something.",
       libraryEmpty: true,
-      areaResolved: false,
     };
   }
 
-  const relaxed: string[] = [];
-  const attempts: PlaceFilterQuery[] = [];
-  attempts.push(buildFilter(input, originArea));
-
-  if (input.surprise) {
-    attempts[0] = relaxForSurprise(attempts[0]);
-    relaxed.push("Cuisine and vibe preferences");
-  } else {
-    attempts.push(...progressiveRelaxations(attempts[0], relaxed));
-  }
+  // Without a starting point no distance is known, so a distance limit would hide everything.
+  const originKnown = library.prepared.some((prepared) => prepared.distanceKm !== null);
+  const strict = { ...buildFilter(input), ...(originKnown ? {} : { maxDistanceKm: null }) };
+  const attempts: RelaxedFilter[] = input.surprise
+    ? [{ filter: relaxForSurprise(strict), dropped: [] }]
+    : [{ filter: strict, dropped: [] }, ...progressiveRelaxations(strict)];
 
   let filtered: ReturnType<typeof filterPreparedPlaces> = [];
+  let relaxed: string[] = [];
   for (const attempt of attempts) {
-    filtered = filterPreparedPlaces(library.prepared, attempt);
-    if (filtered.length > 0) break;
+    filtered = filterPreparedPlaces(library.prepared, attempt.filter);
+    if (filtered.length === 0) continue;
+    relaxed = attempt.dropped;
+    break;
   }
 
   const limit = input.limit ?? DEFAULT_LIMIT;
@@ -104,6 +100,7 @@ export async function recommend(
     reasons: result.reasons,
     breakdown: result.breakdown,
     hardFiltersSatisfied: satisfiedFilters(input),
+    budget: prepared.budget,
     distanceKm: prepared.distanceKm,
     isOpenNow: prepared.isOpenNow,
     surprise: Boolean(input.surprise),
@@ -118,11 +115,10 @@ export async function recommend(
         ? "Nothing in your list fits all of those constraints. Try widening the distance or budget."
         : null,
     libraryEmpty: false,
-    areaResolved: Boolean(originCoordinates ?? resolveAreaCoordinates(originArea)),
   };
 }
 
-export function buildFilter(input: DecideInput, originArea: string | null): PlaceFilterQuery {
+export function buildFilter(input: DecideInput): PlaceFilterQuery {
   return {
     city: input.city ?? null,
     areas: [],
@@ -138,7 +134,6 @@ export function buildFilter(input: DecideInput, originArea: string | null): Plac
     maxDistanceKm: input.maxDistanceKm ?? null,
     search: input.foodQuery ?? null,
     sort: "recommendation",
-    ...(originArea ? {} : {}),
   };
 }
 
@@ -153,36 +148,26 @@ function relaxForSurprise(filter: PlaceFilterQuery): PlaceFilterQuery {
   };
 }
 
-/** Each step drops one soft preference, keeping budget/distance/category hard. */
-function progressiveRelaxations(
-  filter: PlaceFilterQuery,
-  relaxed: string[],
-): PlaceFilterQuery[] {
-  const attempts: PlaceFilterQuery[] = [];
+interface RelaxedFilter {
+  filter: PlaceFilterQuery;
+  dropped: string[];
+}
 
-  if (filter.minPersonalRating != null) {
-    attempts.push({ ...filter, minPersonalRating: null });
-    relaxed.push("Your personal rating filter");
+/** Each step drops one more soft preference, keeping budget/distance/category hard. */
+function progressiveRelaxations(strict: PlaceFilterQuery): RelaxedFilter[] {
+  const steps: { active: boolean; drop: Partial<PlaceFilterQuery>; label: string }[] = [
+    { active: strict.minPersonalRating != null, drop: { minPersonalRating: null }, label: "your own rating" },
+    { active: Boolean(strict.search), drop: { search: null }, label: `“${strict.search}”` },
+    { active: Boolean(strict.cuisines?.length), drop: { cuisines: [] }, label: "the cuisine" },
+    { active: strict.minPublicRating != null, drop: { minPublicRating: null }, label: "the public rating" },
+  ];
+  const attempts: RelaxedFilter[] = [];
+  let current: RelaxedFilter = { filter: strict, dropped: [] };
+  for (const step of steps) {
+    if (!step.active) continue;
+    current = { filter: { ...current.filter, ...step.drop }, dropped: [...current.dropped, step.label] };
+    attempts.push(current);
   }
-  if (filter.search) {
-    attempts.push({ ...filter, search: null, minPersonalRating: null });
-    relaxed.push("The dish/cuisine keyword");
-  }
-  if (filter.cuisines?.length) {
-    attempts.push({ ...filter, search: null, cuisines: [], minPersonalRating: null });
-    relaxed.push("The cuisine filter");
-  }
-  if (filter.minPublicRating != null) {
-    attempts.push({
-      ...filter,
-      search: null,
-      cuisines: [],
-      minPersonalRating: null,
-      minPublicRating: null,
-    });
-    relaxed.push("The minimum public rating");
-  }
-
   return attempts;
 }
 
@@ -215,7 +200,7 @@ export function rankLibrary(
 ): Recommendation[] {
   const now = options.now ?? new Date();
   const seed = options.seed ?? 1;
-  const filtered = filterPreparedPlaces(library.prepared, buildFilter(input, input.area ?? null));
+  const filtered = filterPreparedPlaces(library.prepared, buildFilter(input));
   const scored = filtered.map((prepared) => ({
     prepared,
     result: scoreCandidate({
@@ -242,6 +227,7 @@ export function rankLibrary(
         reasons: result?.reasons ?? [],
         breakdown: result?.breakdown ?? [],
         hardFiltersSatisfied: satisfiedFilters(input),
+        budget: prepared.budget,
         distanceKm: prepared.distanceKm,
         isOpenNow: prepared.isOpenNow,
         surprise: Boolean(input.surprise),

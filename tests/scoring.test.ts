@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { budgetFitScore, isWithinBudget, resolveBudget } from "@/lib/domain/budget";
 import { buildUserPreferences } from "@/lib/domain/preferences";
+import { CITY_CENTROIDS, type Coordinates } from "@/lib/domain/geo";
 import { preparePlace } from "@/lib/domain/place-view";
 import { WEIGHTS, matchPercent, scoreCandidate } from "@/lib/domain/scoring";
 import type { DecideQuery, FoodItem, PlaceWithStats, Visit } from "@/lib/domain/types";
@@ -9,7 +10,7 @@ import { makeItem, makePlace, makeVisit } from "./fixtures";
 function prepared(
   placeOverrides: Partial<PlaceWithStats> = {},
   history: { visits?: Visit[]; items?: FoodItem[] } = {},
-  options: { originArea?: string | null; now?: Date } = {},
+  options: { origin?: Coordinates | null; now?: Date } = {},
 ) {
   const place = makePlace(placeOverrides, history);
   const preferences = buildUserPreferences(
@@ -49,8 +50,8 @@ describe("recommendation scoring", () => {
   });
 
   it("prefers a closer place when the user gives their area", () => {
-    const near = prepared({ id: "near", latitude: 35.166, longitude: 33.35 });
-    const far = prepared({ id: "far", latitude: 34.7071, longitude: 33.0226 });
+    const near = prepared({ id: "near", latitude: 35.166, longitude: 33.35 }, {}, { origin: CITY_CENTROIDS.Nicosia });
+    const far = prepared({ id: "far", latitude: 34.7071, longitude: 33.0226 }, {}, { origin: CITY_CENTROIDS.Nicosia });
     const query: DecideQuery = { area: "Nicosia", maxDistanceKm: 40 };
 
     const nearScore = scoreCandidate({ prepared: near.prepared, query, preferences: near.preferences });
@@ -101,7 +102,7 @@ describe("recommendation scoring", () => {
   it("explains itself with human-readable reasons and bounded match percentages", () => {
     const visits = [makeVisit({ placeId: "plc_x", rating: 5, spendPerPerson: 24 })];
     const items = [makeItem({ placeId: "plc_x", visitId: visits[0].id, name: "Ribeye steak", rating: 5 })];
-    const ctx = prepared({ id: "plc_x" }, { visits, items }, { originArea: "Nicosia" });
+    const ctx = prepared({ id: "plc_x" }, { visits, items }, { origin: CITY_CENTROIDS.Nicosia });
 
     const result = scoreCandidate({
       prepared: ctx.prepared,
@@ -119,6 +120,26 @@ describe("recommendation scoring", () => {
     expect(percent).toBeGreaterThanOrEqual(52);
     expect(percent).toBeLessThanOrEqual(98);
     expect(result.breakdown).toHaveLength(Object.keys(WEIGHTS).length);
+  });
+
+  it("says nothing about distance when nobody said where they are", () => {
+    const ctx = prepared({ id: "plc_x" });
+    expect(ctx.prepared.distanceKm).toBeNull();
+    const result = scoreCandidate({ prepared: ctx.prepared, query: {}, preferences: ctx.preferences });
+    expect(result.reasons.some((reason) => / from /.test(reason.label) && /\d (km|m) /.test(reason.label))).toBe(false);
+  });
+
+  it("says 'usually' only when there is more than one visit to go on", () => {
+    const spend = (count: number) => {
+      const visits = Array.from({ length: count }, (_, index) =>
+        makeVisit({ id: `v${index}`, placeId: "plc_x", spendPerPerson: 24 }),
+      );
+      const ctx = prepared({ id: "plc_x", expectedSpendMin: null, expectedSpendMax: null, budgetSource: "unknown" }, { visits });
+      return scoreCandidate({ prepared: ctx.prepared, query: {}, preferences: ctx.preferences })
+        .reasons.map((reason) => reason.label).find((label) => label.includes("spen"));
+    };
+    expect(spend(1)).toMatch(/last time/);
+    expect(spend(3)).toMatch(/^You usually spend/);
   });
 
   it("keeps surprise randomness bounded so hard constraints still lead", () => {

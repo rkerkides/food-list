@@ -1,3 +1,5 @@
+import type { BudgetEstimate } from "./budget";
+
 /**
  * Core domain types.
  *
@@ -286,6 +288,8 @@ export interface Recommendation {
   breakdown: ScoreBreakdownEntry[];
   /** Human readable list of the filters the place satisfied. */
   hardFiltersSatisfied: RecommendationConstraintKey[];
+  /** The same estimate the reasons quote, so a card never contradicts itself. */
+  budget: BudgetEstimate;
   distanceKm: number | null;
   isOpenNow: boolean | null;
   surprise: boolean;

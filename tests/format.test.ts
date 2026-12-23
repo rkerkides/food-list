@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { relativeTime } from "@/lib/utils/format";
+import { relativeTime, todayIsoDate } from "@/lib/utils/format";
 
 const DAY = 86_400_000;
 const NOW = new Date("2026-09-18T09:00:00.000Z");
@@ -31,13 +31,14 @@ describe("relativeTime", () => {
     expect(relativeTime(offset(-400 * DAY), NOW)).toBe("1 year ago");
   });
 
-  it("rounds hours to the nearest day at the boundaries", () => {
-    const HOUR = 60 * 60 * 1000;
-    const MINUTE = 60 * 1000;
-    expect(relativeTime(offset(-(11 * HOUR + 59 * MINUTE)), NOW)).toBe("today");
-    expect(relativeTime(offset(-12 * HOUR), NOW)).toBe("yesterday");
-    expect(relativeTime(offset(-(35 * HOUR + 59 * MINUTE)), NOW)).toBe("yesterday");
-    expect(relativeTime(offset(-36 * HOUR), NOW)).toBe("2 days ago");
+  it("counts calendar days in Cyprus, not 24-hour blocks", () => {
+    const evening = new Date("2026-09-18T20:30:00.000Z"); // 23:30 in Cyprus
+    expect(relativeTime("2026-09-18T05:00:00.000Z", evening)).toBe("today");
+    expect(relativeTime("2026-09-17T20:59:00.000Z", evening)).toBe("yesterday");
+    const afterMidnight = new Date("2026-09-17T21:30:00.000Z"); // 00:30 on the 18th in Cyprus
+    expect(relativeTime("2026-09-18T12:00:00.000Z", afterMidnight)).toBe("today");
+    expect(relativeTime("2026-09-17T12:00:00.000Z", afterMidnight)).toBe("yesterday");
+    expect(todayIsoDate(afterMidnight)).toBe("2026-09-18");
   });
 
   it("switches units at the day, month and year boundaries", () => {

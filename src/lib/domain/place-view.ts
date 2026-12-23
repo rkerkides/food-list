@@ -1,5 +1,5 @@
 import { resolveBudget, type BudgetEstimate } from "./budget";
-import { distanceFromOrigin, type Coordinates } from "./geo";
+import { distanceFromOrigin, resolveOrigin, type Coordinates } from "./geo";
 import { isOpenAt } from "./opening-hours";
 import { placeAffinityScore } from "./preferences";
 import type { FoodItem, PlaceWithStats, UserPreferences, Visit } from "./types";
@@ -20,8 +20,8 @@ export interface PreparedPlace {
 }
 
 export interface PrepareOptions {
-  originArea?: string | null;
-  originCoordinates?: Coordinates | null;
+  /** Where the user is. Leave unset when unknown: distances are then null, never guessed. */
+  origin?: Coordinates | null;
   now?: Date;
   timeZone?: string;
 }
@@ -43,10 +43,7 @@ export function preparePlace(
     visits,
     items,
     budget: resolveBudget(place, visits),
-    distanceKm: distanceFromOrigin(place, {
-      origin: options.originCoordinates,
-      originArea: options.originArea,
-    }),
+    distanceKm: distanceFromOrigin(place, options.origin),
     isOpenNow: isOpenAt(place.openingHours, options.now ?? new Date(), options.timeZone),
     affinity: placeAffinityScore(place, preferences),
   };
@@ -56,9 +53,10 @@ export function preparePlaces(
   places: PlaceWithStats[],
   history: { visits: Visit[]; items: FoodItem[] },
   preferences: UserPreferences,
-  options: PrepareOptions = {},
+  options: Omit<PrepareOptions, "origin"> & { originArea?: string | null; originCoordinates?: Coordinates | null } = {},
 ): PreparedPlace[] {
-  return places.map((place) => preparePlace(place, history, preferences, options));
+  const origin = resolveOrigin(places, { origin: options.originCoordinates, originArea: options.originArea });
+  return places.map((place) => preparePlace(place, history, preferences, { ...options, origin }));
 }
 
 export function topHighlightItems(prepared: Pick<PreparedPlace, "items">, limit = 3): FoodItem[] {

@@ -68,7 +68,9 @@ export default async function PlacesPage({
     ]),
   );
 
-  const sorted = sortPreparedPlaces(filtered, query.sort, scores);
+  // "Nearest" needs somewhere to measure from; without a city there is nothing to sort by.
+  const sort = query.sort === "distance" && !originArea ? "recommendation" : query.sort;
+  const sorted = sortPreparedPlaces(filtered, sort, scores);
 
   return (
     <div className="space-y-5">
@@ -120,6 +122,7 @@ export default async function PlacesPage({
                   data={{
                     place: prepared.place,
                     distanceKm: prepared.distanceKm,
+                    distanceFrom: originArea,
                     budget: {
                       min: prepared.budget.min,
                       max: prepared.budget.max,

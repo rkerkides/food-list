@@ -316,7 +316,7 @@ function buildReasons({
   const personalRating = place.stats.personalRating;
 
   if (distanceKm !== null) {
-    const origin = query.originLabel ?? query.area ?? place.area ?? place.city ?? "you";
+    const origin = query.originLabel ?? query.area ?? "you";
     reasons.push({
       label: `${formatDistanceKm(distanceKm)} from ${origin}`,
       sentiment: distanceScore >= 0.7 ? "positive" : "neutral",
@@ -330,8 +330,10 @@ function buildReasons({
     reasons.push({
       label:
         budget.source === "visit_history"
-          ? `You usually spend ${budgetText} here`
-          : `About ${budgetText}`,
+          ? budget.basedOnVisits === 1
+            ? `You spent about ${budgetText} here last time`
+            : `You usually spend ${budgetText} here`
+          : `${budget.approximate ? "Roughly" : "Expect"} ${budgetText.replace(/^~/, "")}`,
       sentiment: overBudget ? "neutral" : "positive",
     });
   }

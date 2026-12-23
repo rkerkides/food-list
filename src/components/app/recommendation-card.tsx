@@ -14,10 +14,9 @@ export function RecommendationCard({
   recommendation: Recommendation;
   rank: number;
 }) {
-  const { place, reasons, matchPercent, breakdown, distanceKm, isOpenNow, items } = recommendation;
-  const budgetText = formatBudgetRange(place.expectedSpendMin, place.expectedSpendMax, {
-    approximate: place.budgetSource !== "manual",
-  });
+  const { place, budget, reasons, matchPercent, breakdown, distanceKm, isOpenNow, items } = recommendation;
+  const liked = items.filter((item) => (item.rating ?? 0) >= 4 || item.isHighlight);
+  const budgetText = formatBudgetRange(budget.min, budget.max, { approximate: budget.approximate });
   const headline = reasons.filter((reason) => reason.sentiment === "positive").slice(0, 3);
   const context = reasons.filter((reason) => reason.sentiment === "neutral").slice(0, 2);
 
@@ -83,9 +82,9 @@ export function RecommendationCard({
                 Closed now
               </span>
             ) : null}
-            {items.length > 0 ? (
+            {liked.length > 0 ? (
               <span className="truncate">
-                You liked: {items.slice(0, 2).map((item) => item.name).join(", ")}
+                You liked: {liked.slice(0, 2).map((item) => item.name).join(", ")}
               </span>
             ) : null}
           </div>

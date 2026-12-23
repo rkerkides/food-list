@@ -123,9 +123,8 @@ export default async function DecidePage({
           ) : null}
 
           {outcome.relaxed.length > 0 && outcome.recommendations.length > 0 ? (
-            <Alert variant="info" title="Relaxed to find matches">
-              {outcome.relaxed.join(", ")} — nothing matched strictly enough, so these are the
-              closest options.
+            <Alert variant="info" title="No exact match">
+              Nothing you saved fits everything, so these ignore {listOf(outcome.relaxed)}.
             </Alert>
           ) : null}
 
@@ -164,6 +163,10 @@ export default async function DecidePage({
       </div>
     </div>
   );
+}
+
+function listOf(parts: string[]): string {
+  return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(parts);
 }
 
 function hashSeed(params: RawSearchParams): number {

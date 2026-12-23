@@ -83,31 +83,39 @@ export function hasCoordinates(
 
 export function resolveAreaCoordinates(area: string | null | undefined): Coordinates | null {
   if (!area) return null;
-  const direct = CITY_CENTROIDS[area];
-  if (direct) return direct;
   const alias = AREA_ALIASES[area.trim().toLowerCase()];
   if (alias && CITY_CENTROIDS[alias]) return CITY_CENTROIDS[alias];
-  const loose = Object.entries(CITY_CENTROIDS).find(([key]) =>
-    key.toLowerCase().includes(area.trim().toLowerCase()),
-  );
-  return loose ? loose[1] : null;
+  return null;
 }
 
-export function distanceFromArea(
-  place: Pick<Place, "latitude" | "longitude" | "area" | "city">,
-  area: string | null | undefined,
-): number | null {
-  const origin = resolveAreaCoordinates(area ?? place.area ?? place.city ?? null);
-  if (!origin || !hasCoordinates(place)) return null;
-  return distanceKm(origin, { latitude: place.latitude, longitude: place.longitude });
-}
-
-/** Distance from an explicit point, falling back to a named Cyprus area. */
-export function distanceFromOrigin(
-  place: Pick<Place, "latitude" | "longitude" | "area" | "city">,
+/**
+ * Where distances are measured from: an exact point, or a named area the user chose. An area we
+ * have no centre for falls back to the middle of the saved places there. With neither, there is no
+ * origin and no distance; a place's own city is never a stand-in for where the user is.
+ */
+export function resolveOrigin(
+  places: Pick<Place, "latitude" | "longitude" | "area" | "city">[],
   options: { origin?: Coordinates | null; originArea?: string | null } = {},
+): Coordinates | null {
+  if (options.origin) return options.origin;
+  const area = options.originArea?.trim().toLowerCase();
+  if (!area) return null;
+  const known = resolveAreaCoordinates(area);
+  if (known) return known;
+  const there = places
+    .filter((place) => place.area?.trim().toLowerCase() === area || place.city?.trim().toLowerCase() === area)
+    .flatMap((place) => (hasCoordinates(place) ? [{ latitude: place.latitude, longitude: place.longitude }] : []));
+  if (there.length === 0) return null;
+  return {
+    latitude: there.reduce((sum, place) => sum + place.latitude, 0) / there.length,
+    longitude: there.reduce((sum, place) => sum + place.longitude, 0) / there.length,
+  };
+}
+
+export function distanceFromOrigin(
+  place: Pick<Place, "latitude" | "longitude">,
+  origin: Coordinates | null | undefined,
 ): number | null {
-  const origin = options.origin ?? resolveAreaCoordinates(options.originArea ?? place.area ?? place.city ?? null);
   if (!origin || !hasCoordinates(place)) return null;
   return distanceKm(origin, { latitude: place.latitude, longitude: place.longitude });
 }

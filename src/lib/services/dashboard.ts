@@ -124,6 +124,7 @@ export async function loadDashboard(
         reasons: candidate.result.reasons,
         breakdown: candidate.result.breakdown,
         hardFiltersSatisfied: [],
+        budget: candidate.entry.budget,
         distanceKm: candidate.entry.distanceKm,
         isOpenNow: candidate.entry.isOpenNow,
         surprise: false,

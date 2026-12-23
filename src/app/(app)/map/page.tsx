@@ -112,7 +112,7 @@ export default async function MapPage({
                   </p>
                   {prepared.distanceKm != null ? (
                     <p className="text-xs text-ink-muted">
-                      {formatDistanceKm(prepared.distanceKm)} away
+                      {formatDistanceKm(prepared.distanceKm)} from central {query.city}
                     </p>
                   ) : null}
                 </div>

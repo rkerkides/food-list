@@ -50,6 +50,9 @@ export function formatCount(value: number | null | undefined): string {
   return String(value);
 }
 
+/** Everyone using the app is in Cyprus, but the server runs in UTC, so dates are always worked out there. */
+const TIME_ZONE = "Asia/Nicosia";
+
 export function formatDate(input: string | Date | null | undefined): string {
   if (!input) return "—";
   const date = typeof input === "string" ? new Date(input) : input;
@@ -58,6 +61,7 @@ export function formatDate(input: string | Date | null | undefined): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: TIME_ZONE,
   });
 }
 
@@ -65,16 +69,17 @@ export function formatMonthYear(input: string | Date | null | undefined): string
   if (!input) return "—";
   const date = typeof input === "string" ? new Date(input) : input;
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  return date.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: TIME_ZONE });
 }
 
 export function relativeTime(input: string | Date | null | undefined, now = new Date()): string {
   if (!input) return "—";
   const date = typeof input === "string" ? new Date(input) : input;
   if (Number.isNaN(date.getTime())) return "—";
-  const diffMs = now.getTime() - date.getTime();
-  const past = diffMs >= 0;
-  const days = Math.round(Math.abs(diffMs) / 86_400_000);
+  // Whole calendar days, so something saved this morning is still "today" this evening.
+  const difference = (Date.parse(todayIsoDate(now)) - Date.parse(todayIsoDate(date))) / 86_400_000;
+  const past = difference >= 0;
+  const days = Math.abs(difference);
   if (days === 0) return "today";
   if (days === 1) return past ? "yesterday" : "tomorrow";
   const label =
@@ -100,7 +105,7 @@ export function pluralize(count: number, singular: string, plural?: string): str
   return `${count} ${count === 1 ? singular : (plural ?? `${singular}s`)}`;
 }
 
+/** The calendar date in Cyprus as YYYY-MM-DD. */
 export function todayIsoDate(now = new Date()): string {
-  const tz = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - tz).toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(now);
 }

@@ -3,13 +3,15 @@ import { STATUS_LABELS, type PlaceWithStats } from "@/lib/domain/types";
 import { formatBudgetRange, formatCount, formatDistanceKm, formatRating } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import Link from "next/link";
-import { MapPin, Star } from "lucide-react";
+import { Star, Utensils } from "lucide-react";
 import { PlaceVisual } from "./place-visual";
 import { Stars } from "./rating";
 
 export interface PlaceCardData {
   place: PlaceWithStats;
   distanceKm?: number | null;
+  /** What the distance is measured from, e.g. "Nicosia". */
+  distanceFrom?: string | null;
   budget?: { min: number | null; max: number | null; approximate?: boolean } | null;
   matchPercent?: number | null;
   reasons?: string[];
@@ -24,7 +26,7 @@ export function PlaceCard({
   className?: string;
   compact?: boolean;
 }) {
-  const { place, distanceKm, budget, matchPercent, reasons } = data;
+  const { place, distanceKm, distanceFrom, budget, matchPercent, reasons } = data;
   const budgetText = budget
     ? formatBudgetRange(budget.min, budget.max, { approximate: budget.approximate })
     : formatBudgetRange(place.expectedSpendMin, place.expectedSpendMax, {
@@ -63,6 +65,7 @@ export function PlaceCard({
           ) : distanceKm != null ? (
             <span className="rounded-full bg-canvas/85 px-2.5 py-1 text-[11px] font-medium text-ink-soft backdrop-blur">
               {formatDistanceKm(distanceKm)}
+              {distanceFrom ? ` from ${distanceFrom}` : ""}
             </span>
           ) : null}
         </div>
@@ -121,9 +124,9 @@ export function PlaceCard({
               {place.stats.visitCount} {place.stats.visitCount === 1 ? "visit" : "visits"}
             </span>
             {place.stats.topFoodItems[0] ? (
-              <span className="ml-auto inline-flex items-center gap-1 text-ink-soft">
-                <MapPin className="size-3" />
-                {place.stats.topFoodItems[0].name}
+              <span className="ml-auto inline-flex min-w-0 items-center gap-1 text-ink-soft">
+                <Utensils className="size-3 shrink-0" />
+                <span className="truncate">{place.stats.topFoodItems[0].name}</span>
               </span>
             ) : null}
           </div>
