@@ -8,6 +8,7 @@ const config = [
       "node_modules/**",
       ".data/**",
       "next-env.d.ts",
+      "tools/selfcheck/runs/**",
     ],
   },
 ];
