@@ -193,7 +193,7 @@ export class Session {
     if (v.rating) await d.getByRole("button", { name: `${v.rating} star${v.rating === 1 ? "" : "s"}` }).first().click();
     if (v.spend !== undefined) await this.field("Spend per person").fill(v.spend);
     if (v.tags) await this.field("Tags").fill(v.tags);
-    if (v.again === false) await d.getByRole("switch").click();
+    if (v.again === false) await d.getByRole("button", { name: "No", exact: true }).click();
     if (v.thoughts) await this.field("Thoughts").fill(v.thoughts);
     for (const [i, dish] of (v.dishes ?? []).entries()) {
       if (i > 0) await d.getByRole("button", { name: "Add another dish" }).click();

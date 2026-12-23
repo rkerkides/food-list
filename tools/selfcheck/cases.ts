@@ -72,7 +72,7 @@ export const CASES: CaseSpec[] = [
     for (const w of ["Halloumi", "squeaky", "Lovely evening", "3 people", "Date night", "Not again", "windy table"]) t.expect(text.includes(w), "data-lost", "part of a visit is missing after saving", w);
     await s.audit("place page, visited"); await s.shot("visited");
     await s.openLog();
-    const left = { tags: await s.field("Tags").inputValue(), occasion: await s.field("Occasion").inputValue(), people: await s.field("People").inputValue(), again: await s.dialog().getByRole("switch").getAttribute("aria-checked"), thoughts: await s.field("Thoughts").inputValue() };
+    const left = { tags: await s.field("Tags").inputValue(), occasion: await s.field("Occasion").inputValue(), people: await s.field("People").inputValue(), again: await s.dialog().getByRole("button", { name: "Yes", exact: true }).getAttribute("aria-pressed"), thoughts: await s.field("Thoughts").inputValue() };
     t.expect(!left.tags && !left.occasion && !left.people && left.again === "true" && !left.thoughts, "wrong-value", "the next visit starts with answers from the last one", JSON.stringify(left));
     await s.page.keyboard.press("Escape");
     await s.goto("/"); text = await s.main();
@@ -149,9 +149,11 @@ export const CASES: CaseSpec[] = [
     const id = await s.addManual({ name: "Edit Me", city: "Paphos", min: "10", max: "20", tags: "quiet, sea view", note: "Ask for table 4", reason: "Friend said so" });
     let text = await s.main();
     for (const w of ["€10", "€20", "quiet", "sea view", "Ask for table 4", "Friend said so"]) t.expect(text.includes(w), "data-lost", "part of a new place is missing after saving", w);
-    await s.logVisit({ date: day(2), rating: 2, spend: "30", dishes: [{ name: "Soup", rating: 3 }] });
+    await s.logVisit({ date: day(2), rating: 2, spend: "30", again: false, dishes: [{ name: "Soup", rating: 3 }] });
     await s.page.locator("#visits").getByRole("button", { name: "Edit" }).click();
     t.expect((await s.field("Spend per person").inputValue()) === "30", "wrong-value", "editing a visit does not start from what was saved");
+    t.expect((await s.dialog().getByRole("button", { name: "No", exact: true }).getAttribute("aria-pressed")) === "true", "wrong-value", "editing a visit loses the answer to “Would I go back?”");
+    await s.shot("edit-visit");
     await s.fillVisit({ rating: 5, spend: "31.25" }); await s.saveVisit(); await s.goto(s.path());
     text = await s.main();
     t.expect(/5\.0/.test(text) && text.includes("Soup"), "data-lost", "editing a visit loses its rating or dishes", text.slice(0, 200));
