@@ -29,7 +29,7 @@ import {
   setPlaceStatus,
   updatePlace,
 } from "@/lib/services/places";
-import { validateCuisines } from "@/lib/services/cuisines";
+import { validateCuisines, validatePlaceCuisines } from "@/lib/services/cuisines";
 import { resolveEditablePlace } from "@/lib/services/sharing";
 import { enqueueLinkedVenueForReview, reviewVenueLink, submitVenueLink } from "@/lib/services/venue-link-submissions";
 import { completeVenueReview, dismissVenueReviewContradiction, type VenueReviewDetails } from "@/lib/services/venue-review";
@@ -139,9 +139,10 @@ export async function addPlaceAction(input: AddPlaceInput): Promise<AddPlaceResu
     return { ok: false, error: placeValidationError(parsed.error.issues), code: "validation" };
   }
 
-  const cuisineCheck = await validateCuisines(
+  const cuisineCheck = await validatePlaceCuisines(
     user.id,
     parsed.data.cuisines ?? parsed.data.result.cuisines,
+    parsed.data.result.cuisines,
   );
   if (!cuisineCheck.ok) return { ok: false, error: cuisineCheck.error, code: "validation" };
   parsed.data.cuisines = cuisineCheck.cuisines;
@@ -231,7 +232,11 @@ export async function updatePlaceAction(
   }
 
   if (parsed.data.cuisines !== undefined) {
-    const cuisineCheck = await validateCuisines(access.ownerUserId, parsed.data.cuisines);
+    const cuisineCheck = await validatePlaceCuisines(
+      access.ownerUserId,
+      parsed.data.cuisines,
+      access.place?.cuisines ?? [],
+    );
     if (!cuisineCheck.ok) return { ok: false, error: cuisineCheck.error };
     parsed.data.cuisines = cuisineCheck.cuisines;
   }

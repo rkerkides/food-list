@@ -11,7 +11,10 @@ export interface CuisineCatalogEntry {
 export async function listCuisineCatalog(userId: string, repos?: Repositories): Promise<CuisineCatalogEntry[]> {
   const repo = repos ?? (await defaultRepositories());
   const custom = await repo.cuisines.listActive(userId);
-  const names = normalizeCuisineList([...STANDARD_CUISINES, ...custom.map((entry) => entry.name)]);
+  const names = normalizeCuisineList(
+    [...STANDARD_CUISINES, ...custom.map((entry) => entry.name)],
+    custom.map((entry) => entry.name),
+  );
   return names
     .map((name) => {
       const entry = custom.find((candidate) => cuisineKey(candidate.name) === cuisineKey(name));
@@ -42,15 +45,40 @@ export async function validateCuisines(
   return { ok: true, cuisines };
 }
 
+/**
+ * Validates cuisines on a place while accepting ones that came with the venue. A provider's label
+ * (or one already stored on the place) joins the user's catalogue instead of blocking the save;
+ * only names the user typed themselves must be added through the picker.
+ */
+export async function validatePlaceCuisines(
+  userId: string,
+  values: readonly string[],
+  knownFromPlace: readonly string[],
+  repos?: Repositories,
+): Promise<{ ok: true; cuisines: string[] } | { ok: false; error: string }> {
+  const repo = repos ?? (await defaultRepositories());
+  const names = (await listCuisineCatalog(userId, repo)).map((entry) => entry.name);
+  const known = new Set(normalizeCuisineList(knownFromPlace, names).map(cuisineKey));
+  const accepted: string[] = [];
+  for (const value of normalizeCuisineList(values, names)) {
+    if (known.has(cuisineKey(value))) {
+      const added = await addCuisineToCatalog(userId, value, repo);
+      // A label the catalogue cannot hold (one letter, or a paragraph) is not worth losing the venue over.
+      if (added.ok) accepted.push(added.entry.name);
+    } else accepted.push(value);
+  }
+  return validateCuisines(userId, accepted, repo);
+}
+
 export async function addCuisineToCatalog(
   userId: string,
   value: string,
   repos?: Repositories,
 ): Promise<{ ok: true; entry: CuisineCatalogEntry } | { ok: false; error: string }> {
-  const name = normalizeCuisineName(value);
-  if (name.length < 2 || name.length > 50) return { ok: false, error: "Use a cuisine name between 2 and 50 characters." };
   const repo = repos ?? (await defaultRepositories());
   const existing = await listCuisineCatalog(userId, repo);
+  const name = normalizeCuisineName(value, existing.map((entry) => entry.name));
+  if (name.length < 2 || name.length > 50) return { ok: false, error: "Use a cuisine name between 2 and 50 characters." };
   const match = existing.find((entry) => cuisineKey(entry.name) === cuisineKey(name));
   if (match) return { ok: true, entry: match };
   const row = await repo.cuisines.create(userId, name, cuisineKey(name));

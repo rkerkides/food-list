@@ -1,5 +1,6 @@
 import { ensureMigrations, getDb, type SqlClient } from "@/lib/db";
 import { decodeJson } from "@/lib/db/sql-client";
+import { normalizeCuisineList } from "@/lib/domain/cuisines";
 import { parseOsmOpeningHours } from "@/lib/domain/opening-hours";
 import type { PlaceCategory, PlaceSearchResult } from "@/lib/domain/types";
 import { normalizeCatalogText } from "./osm-catalog";
@@ -91,7 +92,7 @@ function toResult(row: OsmPlaceRow): PlaceSearchResult {
     providerPlaceId: row.provider_place_id,
     name: row.name,
     category: row.category as PlaceCategory,
-    cuisines: decodeJson<string[]>(row.cuisines, []),
+    cuisines: normalizeCuisineList(decodeJson<string[]>(row.cuisines, [])),
     address: row.address,
     city: row.city,
     area: row.area,
