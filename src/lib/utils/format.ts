@@ -3,10 +3,16 @@ const EUR = new Intl.NumberFormat("en-CY", {
   currency: "EUR",
   maximumFractionDigits: 0,
 });
+const EUR_CENTS = new Intl.NumberFormat("en-CY", {
+  style: "currency",
+  currency: "EUR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 export function formatEur(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  return EUR.format(value);
+  return (Number.isInteger(value) ? EUR : EUR_CENTS).format(value);
 }
 
 /** €12–18 / person, ~€25 / person, or "Budget unknown". */

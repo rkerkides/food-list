@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { requireUser } from "@/lib/auth/session";
 import { loadDashboard } from "@/lib/services/dashboard";
 import { OCCASION_LABELS } from "@/lib/domain/types";
-import { formatDate, formatRating, relativeTime } from "@/lib/utils/format";
+import { formatDate, formatEur, formatRating, relativeTime } from "@/lib/utils/format";
 import { describeProvider } from "@/lib/places";
 import {
   CalendarClock,
@@ -258,7 +258,7 @@ export default async function HomePage() {
                     <p className="text-xs text-ink-muted">
                       {formatDate(visit.visitedAt)}
                       {visit.occasion ? ` · ${OCCASION_LABELS[visit.occasion]}` : ""}
-                      {visit.spendPerPerson ? ` · €${visit.spendPerPerson}/person` : ""}
+                      {visit.spendPerPerson ? ` · ${formatEur(visit.spendPerPerson)}/person` : ""}
                     </p>
                     {visit.thoughts ? (
                       <p className="line-clamp-2 text-sm text-ink-soft text-pretty">
