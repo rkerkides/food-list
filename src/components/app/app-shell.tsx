@@ -36,7 +36,7 @@ export function AppShell({
             <TopNav />
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <DemoBadge provider={provider} />
+            {provider.mode === "demo" || provider.fallbackReason ? <DemoBadge provider={provider} /> : null}
             <PwaInstallButton />
             <AddPlaceDialog provider={provider} />
           </div>

@@ -1,7 +1,10 @@
 import { ensureMigrations, getDb, type SqlClient } from "@/lib/db";
 import { decodeJson } from "@/lib/db/sql-client";
-import { parseWeekSpec } from "@/lib/domain/opening-hours";
-import type { OpeningHours, PlaceCategory, PlaceSearchResult } from "@/lib/domain/types";
+import { normalizeCuisineList } from "@/lib/domain/cuisines";
+import { canonicalArea, searchVariants } from "@/lib/domain/geo";
+import { parseOsmOpeningHours } from "@/lib/domain/opening-hours";
+import type { PlaceCategory, PlaceSearchResult } from "@/lib/domain/types";
+import { normalizeWebUrl } from "@/lib/utils/url";
 import { normalizeCatalogText } from "./osm-catalog";
 import { osmPhotoRef } from "./osm-details";
 import { PlaceProviderError, type PlaceProvider, type PlaceSearchQuery } from "./types";
@@ -44,8 +47,9 @@ export class OsmPlaceProvider implements PlaceProvider {
       .split(" ")
       .filter(Boolean)
       .slice(0, 8);
-    const conditions = tokens.map(() => "search_text like ?");
-    const params: (string | number | null)[] = tokens.map((token) => `%${token}%`);
+    const variants = tokens.map(searchVariants);
+    const conditions = variants.map((words) => `(${words.map(() => "search_text like ?").join(" or ")})`);
+    const params: (string | number | null)[] = variants.flat().map((word) => `%${word}%`);
     if (query.city) {
       conditions.push("lower(city) = lower(?)");
       params.push(query.city);
@@ -91,19 +95,19 @@ function toResult(row: OsmPlaceRow): PlaceSearchResult {
     providerPlaceId: row.provider_place_id,
     name: row.name,
     category: row.category as PlaceCategory,
-    cuisines: decodeJson<string[]>(row.cuisines, []),
+    cuisines: normalizeCuisineList(decodeJson<string[]>(row.cuisines, [])),
     address: row.address,
     city: row.city,
-    area: row.area,
+    area: canonicalArea(row.area),
     district: row.district,
     latitude: Number(row.latitude),
     longitude: Number(row.longitude),
     publicRating: null,
     publicRatingCount: null,
     priceLevel: null,
-    website: row.website,
+    website: normalizeWebUrl(row.website),
     phone: row.phone,
-    openingHours: parseOpeningHours(row.opening_hours),
+    openingHours: parseOsmOpeningHours(row.opening_hours),
     photoRef: osmPhotoRef(tags),
     externalMeta: {
       source: "openstreetmap",
@@ -115,15 +119,6 @@ function toResult(row: OsmPlaceRow): PlaceSearchResult {
       attribution: "© OpenStreetMap contributors",
     },
   };
-}
-
-function parseOpeningHours(value: string | null): OpeningHours | null {
-  if (!value) return null;
-  if (value.trim() === "24/7") {
-    return Array.from({ length: 7 }, () => [{ open: "00:00", close: "24:00" }]);
-  }
-  const parsed = parseWeekSpec(value.replaceAll(";", " | "));
-  return parsed.some((day) => day.length > 0) ? parsed : null;
 }
 
 function scoreRow(row: OsmPlaceRow, tokens: string[], city: string | null | undefined): number {

@@ -34,8 +34,8 @@ describe("budget intelligence", () => {
     const estimate = estimateFromVisits([makeVisit({ spendPerPerson: 30 })]);
     expect(estimate!.basedOnVisits).toBe(1);
     expect(estimate!.approximate).toBe(true);
-    expect(estimate!.min).toBe(26);
-    expect(estimate!.max).toBe(35);
+    expect(estimate!.min).toBe(30);
+    expect(estimate!.max).toBe(30);
   });
 
   it("uses visit history when there is no manual budget", () => {

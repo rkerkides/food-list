@@ -16,7 +16,13 @@ import { ensureDemoUser } from "@/lib/services/seed";
 
 export interface AuthState {
   error?: string;
+  /** What was typed, so a mistake does not clear the form. Never the password. */
+  email?: string;
+  name?: string;
 }
+
+const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.slice(0, 200) : "");
+const WRONG_SIGN_IN = "That email and password combination does not match an account.";
 
 async function repositories() {
   const db = getDb();
@@ -25,18 +31,17 @@ async function repositories() {
 }
 
 export async function signInAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
-  const parsed = credentialsSchema.safeParse({
-    email: formData.get("email"),
-    password: formData.get("password"),
-  });
+  const email = text(formData.get("email"));
+  const parsed = credentialsSchema.safeParse({ email, password: formData.get("password") });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Check your email and password." };
+    const issue = parsed.error.issues[0];
+    return { error: issue?.path[0] === "email" ? issue.message : WRONG_SIGN_IN, email };
   }
 
   const repos = await repositories();
   const user = await repos.users.findByEmail(parsed.data.email);
   if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
-    return { error: "That email and password combination does not match an account." };
+    return { error: WRONG_SIGN_IN, email };
   }
 
   const { token, expiresAt } = await createSession(user.id);
@@ -46,19 +51,16 @@ export async function signInAction(_prev: AuthState, formData: FormData): Promis
 }
 
 export async function signUpAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
-  const parsed = credentialsSchema.safeParse({
-    email: formData.get("email"),
-    password: formData.get("password"),
-    name: formData.get("name"),
-  });
+  const typed = { email: text(formData.get("email")), name: text(formData.get("name")) };
+  const parsed = credentialsSchema.safeParse({ ...typed, password: formData.get("password") });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Check your details." };
+    return { error: parsed.error.issues[0]?.message ?? "Check your details.", ...typed };
   }
 
   const repos = await repositories();
   const existing = await repos.users.findByEmail(parsed.data.email);
   if (existing) {
-    return { error: "An account with that email already exists. Sign in instead." };
+    return { error: "An account with that email already exists. Sign in instead.", ...typed };
   }
 
   const user = await repos.users.create({

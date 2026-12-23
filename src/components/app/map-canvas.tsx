@@ -30,6 +30,8 @@ export interface MapPoint {
   city: string | null;
   publicRating: number | null;
   personalRating: number | null;
+  /** Circle member the rating belongs to; unset for the viewer's own place. */
+  sharedBy?: string;
   budgetText: string | null;
   distanceKm: number | null;
   status: string;
@@ -382,7 +384,7 @@ export function MapCanvas({
                 value={locationQuery}
                 onChange={(event) => setLocationQuery(event.target.value)}
                 placeholder="Address, area, or 35.17, 33.36"
-                className="h-9 min-w-0 px-3 text-xs"
+                className="h-9 min-w-0 px-3 sm:text-xs"
                 aria-label="Starting point"
               />
               <button
@@ -453,7 +455,7 @@ export function MapCanvas({
                 type="button"
                 aria-label="Dismiss"
                 onClick={() => setSelectedId(null)}
-                className="rounded-full p-1 text-ink-muted transition hover:bg-surface-muted hover:text-ink"
+                className="rounded-full p-2 text-ink-muted transition hover:bg-surface-muted hover:text-ink"
               >
                 <X className="size-3.5" />
               </button>
@@ -462,7 +464,7 @@ export function MapCanvas({
               {selected.personalRating != null ? (
                 <span className="inline-flex items-center gap-1 font-medium">
                   <Star className="size-3 fill-star text-star" />
-                  {selected.personalRating.toFixed(1)} yours
+                  {selected.personalRating.toFixed(1)} {selected.sharedBy ? `by ${selected.sharedBy}` : "yours"}
                 </span>
               ) : selected.publicRating != null ? (
                 <span className="inline-flex items-center gap-1">

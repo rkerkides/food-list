@@ -6,6 +6,7 @@ import { signOutAction } from "@/app/actions/auth";
 import { resetDemoDataAction } from "@/app/actions/demo";
 import { Loader2, LogOut, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { runAction } from "@/lib/utils/run-action";
 import * as React from "react";
 
 export function SignOutButton() {
@@ -22,7 +23,7 @@ export function SignOutButton() {
 export function DemoResetButton({ isDemo }: { isDemo: boolean }) {
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
-  const [message, setMessage] = React.useState<string | null>(null);
+  const [message, setMessage] = React.useState<{ ok: boolean; text: string } | null>(null);
 
   if (!isDemo) return null;
 
@@ -36,13 +37,14 @@ export function DemoResetButton({ isDemo }: { isDemo: boolean }) {
         onClick={async () => {
           setPending(true);
           setMessage(null);
-          const result = await resetDemoDataAction();
+          const result = await runAction(() => resetDemoDataAction());
           setPending(false);
-          setMessage(
-            result.ok
-              ? `Demo data reset — ${result.places} places and ${result.visits} visits reseeded.`
+          setMessage({
+            ok: result.ok,
+            text: result.ok
+              ? `Demo data reset: ${result.places} places and ${result.visits} visits.`
               : result.error,
-          );
+          });
           router.refresh();
         }}
       >
@@ -51,7 +53,7 @@ export function DemoResetButton({ isDemo }: { isDemo: boolean }) {
       </Button>
       {message ? (
         <span className="w-full">
-          <Alert variant="success">{message}</Alert>
+          <Alert variant={message.ok ? "success" : "error"}>{message.text}</Alert>
         </span>
       ) : null}
     </div>
@@ -62,8 +64,7 @@ export function DemoResetButton({ isDemo }: { isDemo: boolean }) {
 export function AuthenticatedOnly() {
   return (
     <p className="w-full text-xs text-ink-muted">
-      Your visits, ratings and notes are yours: external refreshes never overwrite fields you have
-      edited, and inferred preferences are recomputed from scratch each time.
+      Refreshing a place never overwrites details you edited yourself.
     </p>
   );
 }

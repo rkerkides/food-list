@@ -1,3 +1,5 @@
+import type { BudgetEstimate } from "./budget";
+
 /**
  * Core domain types.
  *
@@ -206,6 +208,8 @@ export interface PlaceStats {
 
 export interface PlaceWithStats extends Place {
   stats: PlaceStats;
+  /** First name of the circle member whose place this is; unset when it is the viewer's own. */
+  sharedBy?: string;
 }
 
 export interface PlaceSearchResult {
@@ -286,6 +290,8 @@ export interface Recommendation {
   breakdown: ScoreBreakdownEntry[];
   /** Human readable list of the filters the place satisfied. */
   hardFiltersSatisfied: RecommendationConstraintKey[];
+  /** The same estimate the reasons quote, so a card never contradicts itself. */
+  budget: BudgetEstimate;
   distanceKm: number | null;
   isOpenNow: boolean | null;
   surprise: boolean;

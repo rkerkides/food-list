@@ -348,6 +348,7 @@ export function createRepositories(db: SqlClient = getDb()) {
     },
   };
 
+  /** `shared_circle_members` holds accepted members only; the shared demo login never shares with anyone. */
   const circles = {
     async listForUser(userId: string) {
       return db.all<{
@@ -380,7 +381,8 @@ export function createRepositories(db: SqlClient = getDb()) {
       );
       return id;
     },
-    async addMemberByEmail(circleId: string, actorUserId: string, email: string) {
+    /** Records an invitation only; nothing is shared until that person accepts. */
+    async inviteByEmail(circleId: string, actorUserId: string, email: string) {
       const circle = await db.get<{ owner_user_id: string }>(
         "select owner_user_id from shared_circles where id = ?",
         [circleId],
@@ -389,11 +391,66 @@ export function createRepositories(db: SqlClient = getDb()) {
       if (circle.owner_user_id !== actorUserId) return { status: "forbidden" as const };
       const user = await users.findByEmail(email);
       if (!user) return { status: "user_not_found" as const };
+      if (user.id === actorUserId) return { status: "self" as const };
+      const member = await db.get<{ matched: number }>(
+        "select 1 as matched from shared_circle_members where circle_id = ? and user_id = ?",
+        [circleId, user.id],
+      );
+      if (member) return { status: "already_member" as const, userId: user.id };
       await db.run(
-        "insert into shared_circle_members (circle_id, user_id, role, joined_at) values (?, ?, 'member', ?) on conflict(circle_id, user_id) do nothing",
+        "insert into shared_circle_invitations (circle_id, user_id, invited_at) values (?, ?, ?) on conflict(circle_id, user_id) do nothing",
         [circleId, user.id, new Date().toISOString()],
       );
-      return { status: "added" as const, userId: user.id };
+      return { status: "invited" as const, userId: user.id };
+    },
+    async addMember(circleId: string, userId: string) {
+      await db.run(
+        "insert into shared_circle_members (circle_id, user_id, role, joined_at) values (?, ?, 'member', ?) on conflict(circle_id, user_id) do nothing",
+        [circleId, userId, new Date().toISOString()],
+      );
+    },
+    async hasInvitation(circleId: string, userId: string): Promise<boolean> {
+      const row = await db.get<{ matched: number }>(
+        "select 1 as matched from shared_circle_invitations where circle_id = ? and user_id = ?",
+        [circleId, userId],
+      );
+      return Boolean(row);
+    },
+    async deleteInvitation(circleId: string, userId: string) {
+      await db.run("delete from shared_circle_invitations where circle_id = ? and user_id = ?", [circleId, userId]);
+    },
+    async listInvitationsForUser(userId: string) {
+      return db.all<{ circle_id: string; name: string; owner_name: string; invited_at: string }>(
+        `select invites.circle_id, circles.name, owner.name as owner_name, invites.invited_at
+         from shared_circle_invitations invites
+         join shared_circles circles on circles.id = invites.circle_id
+         join users owner on owner.id = circles.owner_user_id
+         where invites.user_id = ?
+         order by invites.invited_at desc`,
+        [userId],
+      );
+    },
+    /** Pending invitations, visible only to the circle's owner. */
+    async listPendingInvitees(circleId: string, ownerUserId: string) {
+      return db.all<{ user_id: string; name: string; email: string }>(
+        `select invites.user_id, users.name, users.email
+         from shared_circle_invitations invites
+         join shared_circles circles on circles.id = invites.circle_id and circles.owner_user_id = ?
+         join users on users.id = invites.user_id
+         where invites.circle_id = ?
+         order by invites.invited_at asc`,
+        [ownerUserId, circleId],
+      );
+    },
+    async leave(circleId: string, userId: string) {
+      const member = await db.get<{ role: string }>(
+        "select role from shared_circle_members where circle_id = ? and user_id = ?",
+        [circleId, userId],
+      );
+      if (!member) return { status: "not_found" as const };
+      if (member.role === "owner") return { status: "owner" as const };
+      await db.run("delete from shared_circle_members where circle_id = ? and user_id = ?", [circleId, userId]);
+      return { status: "left" as const };
     },
     async listMembers(circleId: string, actorUserId: string) {
       return db.all<{
@@ -423,6 +480,10 @@ export function createRepositories(db: SqlClient = getDb()) {
         "delete from shared_circle_members where circle_id = ? and user_id = ?",
         [circleId, memberUserId],
       );
+      await db.run(
+        "delete from shared_circle_invitations where circle_id = ? and user_id = ?",
+        [circleId, memberUserId],
+      );
       return { status: "removed" as const };
     },
     async delete(circleId: string, actorUserId: string) {
@@ -439,7 +500,9 @@ export function createRepositories(db: SqlClient = getDb()) {
       const rows = await db.all<{ user_id: string }>(
         `select distinct peers.user_id
          from shared_circle_members mine
+         join users me on me.id = mine.user_id and me.is_demo = 0
          join shared_circle_members peers on peers.circle_id = mine.circle_id
+         join users peer_user on peer_user.id = peers.user_id and peer_user.is_demo = 0
          where mine.user_id = ?`,
         [userId],
       );
@@ -449,7 +512,9 @@ export function createRepositories(db: SqlClient = getDb()) {
       const row = await db.get<{ matched: number }>(
         `select 1 as matched
          from shared_circle_members mine
+         join users me on me.id = mine.user_id and me.is_demo = 0
          join shared_circle_members peer on peer.circle_id = mine.circle_id
+         join users peer_user on peer_user.id = peer.user_id and peer_user.is_demo = 0
          where mine.user_id = ? and peer.user_id = ?
          limit 1`,
         [userId, otherUserId],

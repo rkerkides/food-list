@@ -14,10 +14,9 @@ export function RecommendationCard({
   recommendation: Recommendation;
   rank: number;
 }) {
-  const { place, reasons, matchPercent, breakdown, distanceKm, isOpenNow, items } = recommendation;
-  const budgetText = formatBudgetRange(place.expectedSpendMin, place.expectedSpendMax, {
-    approximate: place.budgetSource !== "manual",
-  });
+  const { place, budget, reasons, matchPercent, breakdown, distanceKm, isOpenNow, items } = recommendation;
+  const liked = items.filter((item) => (item.rating ?? 0) >= 4 || item.isHighlight);
+  const budgetText = formatBudgetRange(budget.min, budget.max, { approximate: budget.approximate });
   const headline = reasons.filter((reason) => reason.sentiment === "positive").slice(0, 3);
   const context = reasons.filter((reason) => reason.sentiment === "neutral").slice(0, 2);
 
@@ -32,13 +31,13 @@ export function RecommendationCard({
           className="aspect-[16/9] sm:h-auto sm:w-48 sm:shrink-0"
         />
         <div className="min-w-0 flex-1 p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="grid size-6 place-items-center rounded-full bg-clay-600 text-[11px] font-semibold text-white">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-clay-600 text-[11px] font-semibold text-white">
                   {rank}
                 </span>
-                <h3 className="truncate font-display text-xl font-semibold">{place.name}</h3>
+                <h3 className="line-clamp-2 min-w-0 font-display text-xl font-semibold">{place.name}</h3>
               </div>
               <p className="mt-1 truncate text-sm text-ink-muted">
                 {[
@@ -48,8 +47,9 @@ export function RecommendationCard({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {place.sharedBy ? <p className="text-xs text-ink-muted">Shared by {place.sharedBy}</p> : null}
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full border border-clay-100 bg-clay-50 px-3 py-1 text-sm font-semibold text-clay-800">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-clay-100 bg-clay-50 px-3 py-1 text-sm font-semibold text-clay-800">
               <TrendingUp className="size-3.5" />
               {matchPercent}% match
             </span>
@@ -83,9 +83,9 @@ export function RecommendationCard({
                 Closed now
               </span>
             ) : null}
-            {items.length > 0 ? (
+            {liked.length > 0 ? (
               <span className="truncate">
-                You liked: {items.slice(0, 2).map((item) => item.name).join(", ")}
+                {place.sharedBy ? `${place.sharedBy} liked` : "You liked"}: {liked.slice(0, 2).map((item) => item.name).join(", ")}
               </span>
             ) : null}
           </div>
@@ -103,12 +103,12 @@ export function RecommendationCard({
                 </Button>
               }
             />
-            <details className="group relative">
+            <details className="group min-w-0 open:w-full">
               <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-ink-soft transition hover:bg-surface-muted">
                 Why this?
                 <ChevronDown className="size-3.5 transition group-open:rotate-180" />
               </summary>
-              <div className="mt-2 w-full min-w-64 rounded-xl border border-line bg-canvas p-3 text-xs">
+              <div className="mt-2 w-full rounded-xl border border-line bg-canvas p-3 text-xs">
                 <p className="mb-2 font-medium text-ink">How this score was built</p>
                 <ul className="space-y-1">
                   {breakdown
@@ -116,21 +116,21 @@ export function RecommendationCard({
                     .sort((a, b) => b.weighted - a.weighted)
                     .map((part) => (
                       <li key={part.key} className="flex items-center gap-2">
-                        <span className="w-40 shrink-0 text-ink-muted">{part.label}</span>
+                        <span className="w-28 shrink-0 text-ink-muted sm:w-40">{part.label}</span>
                         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
                           <span
                             className="block h-full rounded-full bg-clay-500"
                             style={{ width: `${Math.round(part.value * 100)}%` }}
                           />
                         </span>
-                        <span className="w-14 text-right text-ink-soft">
-                          {Math.round(part.value * 100)}% × {part.weight.toFixed(2)}
+                        <span className="w-24 text-right whitespace-nowrap text-ink-soft">
+                          {Math.round(part.value * 100)}% × {Math.round(part.weight * 100)}%
                         </span>
                       </li>
                     ))}
                 </ul>
                 <p className="mt-2 text-ink-muted">
-                  No hidden model — every factor above is a 0–100% match against this weight.
+                  Each line shows how well this place fits, times how much that factor counts.
                 </p>
               </div>
             </details>

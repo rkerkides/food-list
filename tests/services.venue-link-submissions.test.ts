@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createManualPlace } from "@/lib/services/places";
-import { addCircleMember, createSharedCircle } from "@/lib/services/circles";
-import { listVenueLinkSubmissions, reviewVenueLink } from "@/lib/services/venue-link-submissions";
-import { completeVenueReview } from "@/lib/services/venue-review";
-import { createSecondUser, createTestContext } from "./helpers";
+import { createSharedCircle } from "@/lib/services/circles";
+import { enqueueLinkedVenueForReview, listLinkedVenueReviewCandidates, listVenueLinkSubmissions, reviewVenueLink } from "@/lib/services/venue-link-submissions";
+import { setSharedContentEditableByGroup } from "@/lib/services/sharing";
+import { completeVenueReview, dismissVenueReviewContradiction } from "@/lib/services/venue-review";
+import { createSecondUser, createTestContext, joinCircle } from "./helpers";
 
 describe("venue-link submission repository", () => {
   it("queues a link with extracted coordinates and records its review", async () => {
@@ -45,7 +46,7 @@ describe("venue-link submission repository", () => {
     const { repos, userId } = await createTestContext();
     const reviewerId = await createSecondUser(repos, "reviewer@example.com");
     const circleId = await createSharedCircle(userId, "Food friends", repos);
-    await addCircleMember(userId, circleId, "reviewer@example.com", repos);
+    await joinCircle(userId, circleId, "reviewer@example.com", repos);
     const link = "https://www.google.com/maps/place/Example/@35.1707054,33.3761561,17z";
 
     const existing = await createManualPlace(userId, {
@@ -90,5 +91,26 @@ describe("venue-link submission repository", () => {
       note: "Owner's note",
       address: "1 Review Street",
     });
+  });
+
+  it("lets a member queue or dismiss on someone's place only with their permission", async () => {
+    const { repos, userId } = await createTestContext();
+    const memberId = await createSecondUser(repos, "member@example.com");
+    await joinCircle(userId, await createSharedCircle(userId, "Food friends", repos), "member@example.com", repos);
+    const saved = await createManualPlace(userId, {
+      name: "Mine",
+      category: "restaurant",
+      googleMapsUrl: "https://www.google.com/maps/place/Mine/@35.17,33.37,17z",
+    }, repos);
+    if (saved.status !== "created") throw new Error("Expected a venue");
+    const id = saved.place.id;
+
+    expect(await listLinkedVenueReviewCandidates(memberId, repos)).toEqual([]);
+    expect((await enqueueLinkedVenueForReview(memberId, id, repos)).status).toBe("forbidden");
+    expect(await dismissVenueReviewContradiction(memberId, id, "any", repos)).toBe("forbidden");
+
+    await setSharedContentEditableByGroup(userId, true, repos);
+    expect(await listLinkedVenueReviewCandidates(memberId, repos)).toHaveLength(1);
+    expect((await enqueueLinkedVenueForReview(memberId, id, repos)).status).toBe("queued");
   });
 });

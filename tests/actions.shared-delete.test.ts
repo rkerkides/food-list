@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Repositories } from "@/lib/data/repositories";
 import { deletePlaceAction } from "@/app/actions/places";
 import { deleteVisitAction } from "@/app/actions/visits";
-import { addCircleMember, createSharedCircle } from "@/lib/services/circles";
+import { createSharedCircle } from "@/lib/services/circles";
 import { createManualPlace } from "@/lib/services/places";
 import { setSharedContentEditableByGroup } from "@/lib/services/sharing";
 import { logVisit } from "@/lib/services/visits";
-import { createSecondUser, createTestContext } from "./helpers";
+import { createSecondUser, createTestContext, joinCircle } from "./helpers";
 
 // Actions call requireUser() and services without repos, so route both to the in-memory test database.
 const state = vi.hoisted(() => ({ repos: null as unknown as Repositories, userId: "" }));
@@ -23,7 +23,7 @@ async function setup() {
   const ownerId = ctx.userId;
   const memberId = await createSecondUser(ctx.repos, "member@example.com");
   const circleId = await createSharedCircle(ownerId, "Dinner crew", ctx.repos);
-  expect((await addCircleMember(ownerId, circleId, "member@example.com", ctx.repos)).status).toBe("added");
+  expect((await joinCircle(ownerId, circleId, "member@example.com", ctx.repos)).status).toBe("joined");
   await setSharedContentEditableByGroup(ownerId, true, ctx.repos);
 
   const created = await createManualPlace(ownerId, { name: "Owner's Taverna", category: "restaurant" }, ctx.repos);

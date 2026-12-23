@@ -1,3 +1,4 @@
+import { foldText } from "@/lib/utils/text";
 import type { Place } from "./types";
 
 export interface Coordinates {
@@ -50,7 +51,54 @@ export const AREA_ALIASES: Record<string, string> = {
   polis: "Polis",
   troodos: "Troodos",
   kyrenia: "Kyrenia",
+  keryneia: "Kyrenia",
+  ammochostos: "Famagusta",
+  λευκωσια: "Nicosia",
+  στροβολοσ: "Strovolos",
+  εγκωμη: "Engomi",
+  αγλαντζια: "Aglantzia",
+  λατσια: "Latsia",
+  λεμεσοσ: "Limassol",
+  γερμασογεια: "Germasogeia",
+  λαρνακα: "Larnaca",
+  παφοσ: "Paphos",
+  αμμοχωστοσ: "Famagusta",
+  παραλιμνι: "Paralimni",
+  πρωταρασ: "Protaras",
+  κερυνεια: "Kyrenia",
 };
+
+/** One spelling per known area, so "Στρόβολος" and "Strovolos" are one filter and not two. */
+export function canonicalArea(area: string | null): string | null {
+  return area ? (AREA_ALIASES[foldText(area)] ?? area) : null;
+}
+
+/** Everyday Greek food words, for a catalogue that describes food in English. */
+const FOOD_WORDS: Record<string, string> = {
+  ψαρι: "fish",
+  ψαρια: "fish",
+  θαλασσινα: "seafood",
+  κρεασ: "grill",
+  κοτοπουλο: "chicken",
+  πιτσα: "pizza",
+  μακαρονια: "pasta",
+  σουσι: "sushi",
+  καφε: "coffee",
+  καφεσ: "coffee",
+  παγωτο: "ice cream",
+  γλυκα: "dessert",
+  πρωινο: "breakfast",
+  ιταλικο: "italian",
+  κινεζικο: "chinese",
+  ινδικο: "indian",
+};
+
+/** The word itself plus the English place or food word it stands for, folded for searching. */
+export function searchVariants(token: string): string[] {
+  const word = foldText(token);
+  const other = foldText(AREA_ALIASES[word] ?? FOOD_WORDS[word] ?? token);
+  return other === word ? [token] : [token, other];
+}
 
 const EARTH_RADIUS_KM = 6371;
 
@@ -83,31 +131,39 @@ export function hasCoordinates(
 
 export function resolveAreaCoordinates(area: string | null | undefined): Coordinates | null {
   if (!area) return null;
-  const direct = CITY_CENTROIDS[area];
-  if (direct) return direct;
-  const alias = AREA_ALIASES[area.trim().toLowerCase()];
+  const alias = AREA_ALIASES[foldText(area)];
   if (alias && CITY_CENTROIDS[alias]) return CITY_CENTROIDS[alias];
-  const loose = Object.entries(CITY_CENTROIDS).find(([key]) =>
-    key.toLowerCase().includes(area.trim().toLowerCase()),
-  );
-  return loose ? loose[1] : null;
+  return null;
 }
 
-export function distanceFromArea(
-  place: Pick<Place, "latitude" | "longitude" | "area" | "city">,
-  area: string | null | undefined,
-): number | null {
-  const origin = resolveAreaCoordinates(area ?? place.area ?? place.city ?? null);
-  if (!origin || !hasCoordinates(place)) return null;
-  return distanceKm(origin, { latitude: place.latitude, longitude: place.longitude });
-}
-
-/** Distance from an explicit point, falling back to a named Cyprus area. */
-export function distanceFromOrigin(
-  place: Pick<Place, "latitude" | "longitude" | "area" | "city">,
+/**
+ * Where distances are measured from: an exact point, or a named area the user chose. An area we
+ * have no centre for falls back to the middle of the saved places there. With neither, there is no
+ * origin and no distance; a place's own city is never a stand-in for where the user is.
+ */
+export function resolveOrigin(
+  places: Pick<Place, "latitude" | "longitude" | "area" | "city">[],
   options: { origin?: Coordinates | null; originArea?: string | null } = {},
+): Coordinates | null {
+  if (options.origin) return options.origin;
+  const area = options.originArea?.trim().toLowerCase();
+  if (!area) return null;
+  const known = resolveAreaCoordinates(area);
+  if (known) return known;
+  const there = places
+    .filter((place) => place.area?.trim().toLowerCase() === area || place.city?.trim().toLowerCase() === area)
+    .flatMap((place) => (hasCoordinates(place) ? [{ latitude: place.latitude, longitude: place.longitude }] : []));
+  if (there.length === 0) return null;
+  return {
+    latitude: there.reduce((sum, place) => sum + place.latitude, 0) / there.length,
+    longitude: there.reduce((sum, place) => sum + place.longitude, 0) / there.length,
+  };
+}
+
+export function distanceFromOrigin(
+  place: Pick<Place, "latitude" | "longitude">,
+  origin: Coordinates | null | undefined,
 ): number | null {
-  const origin = options.origin ?? resolveAreaCoordinates(options.originArea ?? place.area ?? place.city ?? null);
   if (!origin || !hasCoordinates(place)) return null;
   return distanceKm(origin, { latitude: place.latitude, longitude: place.longitude });
 }

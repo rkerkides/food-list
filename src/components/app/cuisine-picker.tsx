@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cuisineKey, normalizeCuisineList, STANDARD_CUISINES } from "@/lib/domain/cuisines";
 import { Check, Loader2, Plus, X } from "lucide-react";
+import { runAction } from "@/lib/utils/run-action";
 import * as React from "react";
 
 interface CatalogEntry {
@@ -56,7 +57,7 @@ export function CuisinePicker({
     if (!name) return;
     setAdding(true);
     setError(null);
-    const result = await addCuisineAction(name);
+    const result = await runAction(() => addCuisineAction(name));
     setAdding(false);
     if (!result.ok) {
       setError(result.error);
@@ -96,6 +97,7 @@ export function CuisinePicker({
       <Input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
+        data-transient
         placeholder="Search cuisines, e.g. Greek"
         disabled={disabled || adding}
       />
@@ -124,16 +126,16 @@ export function CuisinePicker({
 
       {query.trim() && !hasExactMatch ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-muted px-3 py-2">
-          <span className="text-xs text-ink-muted">Not in your catalogue yet.</span>
+          <span className="text-xs text-ink-muted">Not on your list yet.</span>
           <Button type="button" variant="subtle" size="sm" onClick={addToCatalog} disabled={disabled || adding}>
             {adding ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-            Add “{query.trim()}” to catalogue
+            Add “{query.trim()}”
           </Button>
         </div>
       ) : null}
-      {error ? <p className="text-xs text-clay-800">{error}</p> : null}
+      {error ? <p role="alert" className="text-xs text-red-700">{error}</p> : null}
       <p className="text-xs text-ink-muted">
-        Select controlled labels. New labels are explicitly added to your catalogue, where custom ones can be renamed or removed.
+        Missing one? Type it above to add it. You can rename or remove your own cuisines in Profile.
       </p>
     </div>
   );

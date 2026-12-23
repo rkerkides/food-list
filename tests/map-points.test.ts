@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CITY_CENTROIDS } from "@/lib/domain/geo";
 import { toMapPoints } from "@/lib/domain/map-points";
 import { preparePlace } from "@/lib/domain/place-view";
 import { buildUserPreferences } from "@/lib/domain/preferences";
@@ -9,7 +10,7 @@ function prepareAll(overrides: Partial<PlaceWithStats>[]) {
   const places = overrides.map((o) => makePlace(o));
   const preferences = buildUserPreferences(places, [], []);
   return places.map((place) =>
-    preparePlace(place, { visits: [], items: [] }, preferences, { originArea: "Nicosia" }),
+    preparePlace(place, { visits: [], items: [] }, preferences, { origin: CITY_CENTROIDS.Nicosia }),
   );
 }
 
@@ -77,7 +78,7 @@ describe("toMapPoints", () => {
     );
     const preferences = buildUserPreferences([place], [], []);
     const prepared = preparePlace(place, { visits: [], items: [] }, preferences, {
-      originArea: "Strovolos",
+      origin: CITY_CENTROIDS.Strovolos,
     });
 
     expect(toMapPoints([prepared])).toEqual([

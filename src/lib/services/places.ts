@@ -1,7 +1,7 @@
 import type { Repositories } from "@/lib/data/repositories";
 import { deriveProviderBudget } from "@/lib/domain/budget";
 import { googleMapsCoordinatesFromUrl } from "@/lib/domain/place-links";
-import { findDuplicate, mergeExternalPlaceData } from "@/lib/domain/place-merge";
+import { findDuplicate, type DuplicateMatch, mergeExternalPlaceData } from "@/lib/domain/place-merge";
 import type { AddPlaceInput, ManualPlaceInput, UpdatePlaceInput } from "@/lib/domain/schemas";
 import type { Place, PlaceSearchResult, PlaceStatus } from "@/lib/domain/types";
 import { getPlaceDetails, searchPlaces, type ProviderInfo } from "@/lib/places";
@@ -11,7 +11,7 @@ import { defaultRepositories } from "./library";
 
 export interface DuplicateInfo {
   place: Place;
-  reason: "provider_id" | "same_name_address" | "same_name_nearby";
+  reason: DuplicateMatch["reason"];
   distanceMetres: number | null;
 }
 
@@ -255,6 +255,18 @@ export async function updatePlace(
 
   const patch: Partial<Place> = { ...input, updatedAt: new Date().toISOString() };
   const overrides = new Set(current.overrides);
+
+  // A newly pasted map link also moves the pin, as it does when a place is added.
+  if (input.googleMapsUrl && input.googleMapsUrl !== current.googleMapsUrl && input.latitude === undefined) {
+    const located = current.latitude != null && current.longitude != null;
+    const pin = googleMapsCoordinatesFromUrl(input.googleMapsUrl, { pinOnly: located });
+    if (pin) {
+      patch.latitude = pin.latitude;
+      patch.longitude = pin.longitude;
+      overrides.add("latitude");
+      overrides.add("longitude");
+    }
+  }
 
   for (const field of OVERRIDABLE_FIELDS) {
     if (field in input && input[field as keyof UpdatePlaceInput] !== undefined) {

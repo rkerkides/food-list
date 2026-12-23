@@ -1,6 +1,5 @@
 "use client";
 
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,8 +11,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import {
   FOOD_ITEM_CATEGORIES,
   FOOD_ITEM_CATEGORY_LABELS,
@@ -24,7 +23,9 @@ import {
   type VisitWithItems,
 } from "@/lib/domain/types";
 import { cn } from "@/lib/utils/cn";
-import { todayIsoDate } from "@/lib/utils/format";
+import { parseAmount } from "@/lib/utils/amount";
+import { formatEur, todayIsoDate } from "@/lib/utils/format";
+import { runAction } from "@/lib/utils/run-action";
 import { Loader2, Plus, Star, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -52,21 +53,32 @@ function emptyItem(): DraftItem {
   };
 }
 
-export function LogVisitDialog({
-  placeId,
-  placeName,
-  visit,
-  lastSpend,
-  trigger,
-}: {
+interface VisitDialogProps {
   placeId: string;
   placeName: string;
   visit?: VisitWithItems;
   lastSpend?: number | null;
-  trigger?: React.ReactNode;
-}) {
-  const router = useRouter();
+}
+
+export function LogVisitDialog({ trigger, ...form }: VisitDialogProps & { trigger?: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger ?? <Button size="sm">Log visit</Button>}</DialogTrigger>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-xl">{form.visit ? "Edit visit" : "Log a visit"}</DialogTitle>
+          <p className="text-sm text-ink-muted">{form.placeName}</p>
+        </DialogHeader>
+        {/* Mounted per opening, so the form always starts from what is saved. */}
+        <VisitForm {...form} onClose={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function VisitForm({ placeId, visit, lastSpend, onClose }: Omit<VisitDialogProps, "placeName"> & { onClose: () => void }) {
+  const router = useRouter();
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [visitedAt, setVisitedAt] = React.useState(
@@ -75,15 +87,11 @@ export function LogVisitDialog({
   const [occasion, setOccasion] = React.useState<VisitOccasion | "">(visit?.occasion ?? "");
   const [rating, setRating] = React.useState<number | null>(visit?.rating ?? null);
   const [spend, setSpend] = React.useState(
-    visit?.spendPerPerson != null
-      ? String(visit.spendPerPerson)
-      : lastSpend
-        ? String(lastSpend)
-        : "",
+    visit?.spendPerPerson != null ? String(visit.spendPerPerson) : "",
   );
   const [partySize, setPartySize] = React.useState(visit?.partySize ? String(visit.partySize) : "");
   const [thoughts, setThoughts] = React.useState(visit?.thoughts ?? "");
-  const [wouldReturn, setWouldReturn] = React.useState(visit?.wouldReturn ?? true);
+  const [wouldReturn, setWouldReturn] = React.useState<boolean | null>(visit ? visit.wouldReturn : true);
   const [tags, setTags] = React.useState(visit?.tags.join(", ") ?? "");
   const [items, setItems] = React.useState<DraftItem[]>(
     visit && visit.items.length > 0
@@ -107,17 +115,24 @@ export function LogVisitDialog({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true);
     setError(null);
+    const unnamed = items.some(
+      (item) => !item.name.trim() && (item.rating || item.price.trim() || item.comment.trim() || item.isHighlight),
+    );
+    if (unnamed) {
+      setError("Name each dish you added details for, or remove it.");
+      return;
+    }
+    setSaving(true);
 
     const payload = {
       placeId,
       visitedAt,
       occasion: occasion || null,
-      partySize: partySize ? Number(partySize) : null,
+      partySize,
       rating,
       thoughts: thoughts.trim() || null,
-      spendPerPerson: spend ? Number(spend.replace(",", ".")) : null,
+      spendPerPerson: spend,
       wouldReturn,
       tags: tags
         .split(",")
@@ -131,60 +146,30 @@ export function LogVisitDialog({
           rating: item.rating,
           comment: item.comment.trim() || null,
           isHighlight: item.isHighlight,
-          price: item.price ? Number(item.price.replace(",", ".")) : null,
+          price: item.price,
         })),
     };
 
-    try {
-      const result = visit
-        ? await updateVisitAction(visit.id, payload)
-        : await logVisitAction(payload);
-
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setOpen(false);
-      router.refresh();
-      if (!visit) {
-        setItems([emptyItem()]);
-        setThoughts("");
-        setRating(null);
-      }
-    } catch {
-      setError(
-        "This page was updated while the visit form was open. Your details are still here — reload the page, then submit again.",
-      );
-    } finally {
-      setSaving(false);
+    const result = await runAction(() => (visit ? updateVisitAction(visit.id, payload) : logVisitAction(payload)));
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    onClose();
+    router.refresh();
   }
 
   const dishes = items.filter((item) => item.name.trim().length > 0);
   const estimatedTotal = dishes.reduce((sum, item) => {
-    const price = Number(item.price.replace(",", "."));
-    return sum + (Number.isFinite(price) ? price : 0);
+    const price = parseAmount(item.price);
+    return sum + (price.ok ? (price.value ?? 0) : 0);
   }, 0);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      {trigger ? (
-        <DialogTrigger asChild>{trigger}</DialogTrigger>
-      ) : (
-        <DialogTrigger asChild>
-          <Button size="sm">Log visit</Button>
-        </DialogTrigger>
-      )}
-
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="text-xl">{visit ? "Edit visit" : "Log a visit"}</DialogTitle>
-          <p className="text-sm text-ink-muted">{placeName}</p>
-        </DialogHeader>
-
         <form onSubmit={handleSubmit}>
           <DialogBody className="space-y-5">
-            {error ? <Alert variant="error">{error}</Alert> : null}
+            {error ? <FormError>{error}</FormError> : null}
 
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Date">
@@ -230,6 +215,7 @@ export function LogVisitDialog({
                       key={step}
                       type="button"
                       aria-label={`${step} star${step === 1 ? "" : "s"}`}
+                      aria-pressed={rating === step}
                       onClick={() => setRating(rating === step ? null : step)}
                       className="rounded-full p-0.5 transition hover:scale-110"
                     >
@@ -248,10 +234,10 @@ export function LogVisitDialog({
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Spend per person" hint="€ — feeds your budget estimates">
+                <Field label="Spend per person" hint="In euro. Improves your budget estimates.">
                   <Input
                     inputMode="decimal"
-                    placeholder="e.g. 24"
+                    placeholder={lastSpend ? `Last time ${lastSpend}` : "e.g. 24"}
                     value={spend}
                     onChange={(event) => setSpend(event.target.value)}
                   />
@@ -268,13 +254,22 @@ export function LogVisitDialog({
               <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-3 py-2.5">
                 <div>
                   <p className="text-sm font-medium">Would I go back?</p>
-                  <p className="text-xs text-ink-muted">Helps the engine separate one-offs</p>
+                  <p className="text-xs text-ink-muted">{wouldReturn === null ? "Not answered yet" : "Helps Decide tell favourites from one-offs"}</p>
                 </div>
-                <Switch
-                  checked={wouldReturn}
-                  onCheckedChange={setWouldReturn}
-                  aria-label="Would return"
-                />
+                <div className="flex shrink-0 gap-1.5" role="group" aria-label="Would I go back?">
+                  {[true, false].map((answer) => (
+                    <Button
+                      key={String(answer)}
+                      type="button"
+                      size="sm"
+                      variant={wouldReturn === answer ? "olive" : "outline"}
+                      aria-pressed={wouldReturn === answer}
+                      onClick={() => setWouldReturn(answer)}
+                    >
+                      {answer ? "Yes" : "No"}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -297,7 +292,7 @@ export function LogVisitDialog({
                 </div>
                 {estimatedTotal > 0 ? (
                   <Badge variant="default" size="sm">
-                    Items ≈ €{estimatedTotal.toFixed(0)}
+                    Dishes {formatEur(estimatedTotal)}
                   </Badge>
                 ) : null}
               </div>
@@ -310,6 +305,7 @@ export function LogVisitDialog({
                   >
                     <div className="flex items-center gap-2">
                       <Input
+                        aria-label="Dish name"
                         placeholder={index === 0 ? "e.g. Ribeye steak" : "Another dish"}
                         value={item.name}
                         onChange={(event) => updateItem(item.key, { name: event.target.value })}
@@ -348,7 +344,7 @@ export function LogVisitDialog({
                           ))}
                         </Select>
                       </Field>
-                      <Field label="Price" hint="€ optional">
+                      <Field label="Price">
                         <Input
                           inputMode="decimal"
                           placeholder="12"
@@ -360,19 +356,21 @@ export function LogVisitDialog({
                         <span className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
                           Rating
                         </span>
-                        <div className="flex items-center gap-0.5 pt-1.5">
+                        <div className="-ml-1 flex items-center">
                           {[1, 2, 3, 4, 5].map((step) => (
                             <button
                               key={step}
                               type="button"
                               aria-label={`${step} star${step === 1 ? "" : "s"}`}
+                              aria-pressed={item.rating === step}
+                              className="p-1 transition hover:scale-110 sm:p-0.5"
                               onClick={() =>
                                 updateItem(item.key, { rating: item.rating === step ? null : step })
                               }
                             >
                               <Star
                                 className={cn(
-                                  "size-5",
+                                  "size-6",
                                   item.rating !== null && step <= item.rating
                                     ? "fill-star text-star"
                                     : "text-line-strong",
@@ -386,6 +384,7 @@ export function LogVisitDialog({
                     </div>
 
                     <Input
+                      aria-label="Comment on this dish"
                       placeholder="Short comment (optional)"
                       value={item.comment}
                       onChange={(event) => updateItem(item.key, { comment: event.target.value })}
@@ -420,7 +419,7 @@ export function LogVisitDialog({
           </DialogBody>
 
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving} size="lg" className="sm:min-w-40">
@@ -429,8 +428,6 @@ export function LogVisitDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -438,6 +435,7 @@ export function DeleteVisitButton({ visitId, placeId }: { visitId: string; place
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
   if (!confirming) {
     return (
@@ -454,7 +452,12 @@ export function DeleteVisitButton({ visitId, placeId }: { visitId: string; place
   }
 
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex flex-wrap items-center justify-end gap-1">
+      {error ? (
+        <span role="alert" className="text-xs text-red-700">
+          {error}
+        </span>
+      ) : null}
       <Button
         type="button"
         variant="danger"
@@ -462,8 +465,13 @@ export function DeleteVisitButton({ visitId, placeId }: { visitId: string; place
         disabled={pending}
         onClick={async () => {
           setPending(true);
-          await deleteVisitAction(visitId, placeId);
+          setError(null);
+          const result = await runAction(() => deleteVisitAction(visitId, placeId));
           setPending(false);
+          if (!result.ok) {
+            setError(result.error ?? "That visit could not be deleted.");
+            return;
+          }
           setConfirming(false);
           router.refresh();
         }}

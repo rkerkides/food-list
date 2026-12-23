@@ -127,6 +127,14 @@ describe("place filtering", () => {
     ).toEqual([]);
   });
 
+  it("finds a town by its Greek name and words in any order", () => {
+    const ids = (search: string) => filterPreparedPlaces(prepared, { search }).map((entry) => entry.place.id).sort();
+    expect(ids("nicosia").length).toBeGreaterThan(0);
+    expect(ids("Λευκωσία")).toEqual(ids("nicosia"));
+    expect(ids("lefkosia")).toEqual(ids("nicosia"));
+    expect(ids("strovolos nicosia")).toEqual(ids("nicosia strovolos"));
+  });
+
   it("filters by search text across name, dish and area", () => {
     expect(
       filterPreparedPlaces(prepared, { search: "strovolos" }).map((entry) => entry.place.id).sort(),

@@ -83,7 +83,7 @@ export default async function DataStatusPage() {
                   <li key={entry.place.id} className="space-y-3 p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
-                        <Link href={`/places/${entry.place.id}`} className="font-medium hover:text-clay-800 hover:underline">
+                        <Link href={`/places/${entry.place.id}`} className="inline-flex min-h-6 items-center font-medium hover:text-clay-800 hover:underline">
                           {entry.place.name}
                         </Link>
                         <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">

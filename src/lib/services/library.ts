@@ -57,7 +57,20 @@ export async function loadUserLibrary(
   const visits = libraries.flatMap(([, ownerVisits]) => ownerVisits);
   const items = libraries.flatMap(([, , ownerItems]) => ownerItems);
 
-  return buildLibrary(places, visits, items, options);
+  const library = buildLibrary(places, visits, items, options);
+  // Ratings and notes belong to whoever saved the place; screens must not call them "yours".
+  const others = userIds.filter((id) => id !== userId);
+  const names = new Map(
+    await Promise.all(others.map(async (id) => [id, firstName((await repos.users.findById(id))?.name)] as const)),
+  );
+  for (const place of [...library.places, ...library.prepared.map((prepared) => prepared.place)]) {
+    if (place.userId !== userId) place.sharedBy = names.get(place.userId);
+  }
+  return library;
+}
+
+function firstName(name: string | null | undefined): string {
+  return name?.trim().split(/\s+/)[0] || "Circle member";
 }
 
 export function buildLibrary(

@@ -6,6 +6,8 @@ import {
   PLACE_STATUSES,
   VISIT_OCCASIONS,
 } from "./types";
+import { amountMessage, parseAmount } from "@/lib/utils/amount";
+import { normalizeWebUrl } from "@/lib/utils/url";
 
 const optionalString = z
   .string()
@@ -14,29 +16,93 @@ const optionalString = z
   .nullable()
   .optional();
 
-const optionalNumber = (min?: number, max?: number) =>
+/** Longest values the screens are designed to show. */
+const LIMITS = { name: 120, short: 100, address: 200, note: 2000, comment: 500, url: 2000, tag: 40 } as const;
+
+const tooLong = (label: string, max: number) => `Keep the ${label} to ${max} characters or fewer.`;
+
+const limitedText = (label: string, max: number) =>
   z
-    .union([z.number(), z.string()])
-    .transform((value) => {
-      if (typeof value === "number") return Number.isFinite(value) ? value : null;
-      const trimmed = value.trim();
-      if (trimmed === "") return null;
-      const parsed = Number(trimmed.replace(/[^0-9.,-]/g, "").replace(",", "."));
-      return Number.isFinite(parsed) ? parsed : null;
-    })
-    .refine((value) => value === null || min === undefined || value >= min, {
-      message: `Must be at least ${min}`,
-    })
-    .refine((value) => value === null || max === undefined || value <= max, {
-      message: `Must be at most ${max}`,
+    .string()
+    .trim()
+    .max(max, tooLong(label, max))
+    .transform((value) => (value.length === 0 ? null : value))
+    .nullable()
+    .optional();
+
+const webUrl = (label: string) =>
+  z
+    .string()
+    .trim()
+    .max(LIMITS.url, tooLong(label, LIMITS.url))
+    .transform((value, ctx) => {
+      if (value.length === 0) return null;
+      const url = normalizeWebUrl(value);
+      if (url) return url;
+      ctx.addIssue({ code: "custom", message: `The ${label} does not look like a web address.` });
+      return z.NEVER;
     })
     .nullable()
     .optional();
 
-const optionalInteger = (min?: number, max?: number) =>
-  optionalNumber(min, max).refine((value) => value === null || Number.isInteger(value), {
-    message: "Must be a whole number",
+const googleMapsUrl = webUrl("Google Maps link");
+
+const tagList = z
+  .array(z.string().trim().max(LIMITS.tag, tooLong("tags", LIMITS.tag)))
+  .max(12, "Use up to 12 tags.")
+  .optional();
+
+const cuisineList = z.array(z.string()).max(12, "Choose up to 12 cuisines.").optional();
+
+/** A number, or text a person typed. Text that is not clearly one number is an error, never dropped. */
+const numeric = (
+  min: number,
+  max: number,
+  label: string,
+  read: (text: string) => number,
+  unreadable = `${label} needs a single number.`,
+) => {
+  const range = `${label} must be between ${min} and ${max}.`;
+  return z
+    .union([z.number({ error: unreadable }), z.string()], { error: unreadable })
+    .transform((value, ctx) => {
+      if (typeof value === "string" && value.trim() === "") return null;
+      const parsed = typeof value === "number" ? value : read(value);
+      if (Number.isFinite(parsed)) return parsed;
+      ctx.addIssue({ code: "custom", message: unreadable });
+      return z.NEVER;
+    })
+    .refine((value) => value === null || (value >= min && value <= max), { message: range })
+    .nullable()
+    .optional();
+};
+
+/** Plain numbers such as ratings and coordinates; phone keypads in Cyprus often offer only a comma. */
+const optionalNumber = (min: number, max: number, label = "This number") =>
+  numeric(min, max, label, (text) => Number(text.trim().replace(",", ".")));
+
+const optionalInteger = (min: number, max: number, label: string) =>
+  optionalNumber(min, max, label).refine((value) => value == null || Number.isInteger(value), {
+    message: `${label} must be a whole number.`,
   });
+
+/** Euro as typed: "24", "12,50", "€1.234,50". */
+const optionalAmount = (max: number, label: string) =>
+  numeric(
+    0,
+    max,
+    label,
+    (text) => {
+      const amount = parseAmount(text);
+      return amount.ok ? (amount.value ?? NaN) : NaN;
+    },
+    amountMessage(label),
+  );
+
+const spendFields = {
+  expectedSpendMin: optionalAmount(2000, "Expected spend"),
+  expectedSpendMax: optionalAmount(2000, "Expected spend"),
+};
 
 export const placeStatusSchema = z.enum(PLACE_STATUSES);
 
@@ -75,21 +141,22 @@ export const placeSearchResultSchema = z.object({
   externalMeta: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
+const placeName = z.string().trim().min(2, "Give the place a name.").max(LIMITS.name, tooLong("name", LIMITS.name));
+
 export const addPlaceSchema = z.object({
   result: placeSearchResultSchema,
-  name: z.string().trim().min(1).optional(),
-  city: optionalString,
-  area: optionalString,
-  address: optionalString,
-  googleMapsUrl: z.string().url("Paste a valid Google Maps URL").nullable().optional(),
-  website: optionalString,
-  phone: optionalString,
-  expectedSpendMin: optionalNumber(0, 2000),
-  expectedSpendMax: optionalNumber(0, 2000),
-  cuisines: z.array(z.string()).optional(),
-  tags: z.array(z.string()).max(12).optional(),
-  note: optionalString,
-  savedReason: optionalString,
+  name: placeName.optional(),
+  city: limitedText("city", LIMITS.short),
+  area: limitedText("area", LIMITS.short),
+  address: limitedText("address", LIMITS.address),
+  googleMapsUrl,
+  website: webUrl("website"),
+  phone: limitedText("phone number", LIMITS.short),
+  ...spendFields,
+  cuisines: cuisineList,
+  tags: tagList,
+  note: limitedText("note", LIMITS.note),
+  savedReason: limitedText("reason", LIMITS.note),
   status: z.enum(PLACE_STATUSES).optional(),
   category: z.enum(PLACE_CATEGORIES).optional(),
   /** Set when the user has been warned about a likely duplicate and confirmed. */
@@ -97,32 +164,42 @@ export const addPlaceSchema = z.object({
 }).superRefine(spendRange);
 
 export const manualPlaceSchema = z.object({
-  name: z.string().trim().min(2, "Give the place a name"),
+  name: placeName,
   category: z.enum(PLACE_CATEGORIES).default("restaurant"),
-  cuisines: z.array(z.string()).optional(),
-  address: optionalString,
+  cuisines: cuisineList,
+  address: limitedText("address", LIMITS.address),
   city: z.enum(CYPRUS_CITIES).nullable().optional(),
-  area: optionalString,
-  district: optionalString,
+  area: limitedText("area", LIMITS.short),
+  district: limitedText("district", LIMITS.short),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
-  googleMapsUrl: z.string().url("Paste a valid Google Maps URL").nullable().optional(),
-  website: optionalString,
-  phone: optionalString,
-  expectedSpendMin: optionalNumber(0, 2000),
-  expectedSpendMax: optionalNumber(0, 2000),
-  tags: z.array(z.string()).max(12).optional(),
-  note: optionalString,
-  savedReason: optionalString,
+  googleMapsUrl,
+  website: webUrl("website"),
+  phone: limitedText("phone number", LIMITS.short),
+  ...spendFields,
+  tags: tagList,
+  note: limitedText("note", LIMITS.note),
+  savedReason: limitedText("reason", LIMITS.note),
   status: z.enum(PLACE_STATUSES).optional(),
   force: z.boolean().optional(),
 }).superRefine(spendRange);
 
+const CIRCLE_NAME_MESSAGE = "Give the circle a name between 2 and 60 characters.";
+export const circleNameSchema = z.string().trim().min(2, CIRCLE_NAME_MESSAGE).max(60, CIRCLE_NAME_MESSAGE);
+export const circleInviteSchema = z.object({
+  circleId: z.string().min(1),
+  email: z.string().trim().toLowerCase().email("Enter a valid email address."),
+});
+export const circleResponseSchema = z.object({ circleId: z.string().min(1), accept: z.boolean() });
+
 export const venueLinkSubmissionSchema = z.object({
   googleMapsUrl: z
     .string()
-    .url("Paste a valid Google Maps URL")
+    .trim()
+    .max(LIMITS.url, tooLong("link", LIMITS.url))
+    .transform((value) => normalizeWebUrl(value) ?? "")
     .refine((value) => {
+      if (!value) return false;
       const host = new URL(value).hostname.toLowerCase();
       return host === "maps.app.goo.gl" || host === "goo.gl" || host.endsWith(".google.com") || host === "google.com";
     }, "Paste a Google Maps place link"),
@@ -176,47 +253,57 @@ export const venueReviewSchema = z.object({
 }).superRefine(spendRange);
 
 export const updatePlaceSchema = z.object({
-  name: z.string().trim().min(1).optional(),
+  name: placeName.optional(),
   category: z.enum(PLACE_CATEGORIES).optional(),
-  cuisines: z.array(z.string()).optional(),
-  city: z.string().nullable().optional(),
-  area: z.string().nullable().optional(),
-  address: z.string().nullable().optional(),
-  latitude: optionalNumber(-90, 90),
-  longitude: optionalNumber(-180, 180),
-  publicRating: optionalNumber(0, 5),
-  publicRatingCount: optionalInteger(0, 10_000_000),
-  googleMapsUrl: z.string().url("Paste a valid Google Maps URL").nullable().optional(),
-  website: z.string().nullable().optional(),
-  phone: z.string().nullable().optional(),
-  expectedSpendMin: optionalNumber(0, 2000),
-  expectedSpendMax: optionalNumber(0, 2000),
-  tags: z.array(z.string()).max(12).optional(),
-  note: z.string().nullable().optional(),
-  savedReason: z.string().nullable().optional(),
+  cuisines: cuisineList,
+  city: limitedText("city", LIMITS.short),
+  area: limitedText("area", LIMITS.short),
+  address: limitedText("address", LIMITS.address),
+  latitude: optionalNumber(-90, 90, "Latitude"),
+  longitude: optionalNumber(-180, 180, "Longitude"),
+  publicRating: optionalNumber(0, 5, "The public rating"),
+  publicRatingCount: optionalInteger(0, 10_000_000, "The number of ratings"),
+  googleMapsUrl,
+  website: webUrl("website"),
+  phone: limitedText("phone number", LIMITS.short),
+  ...spendFields,
+  tags: tagList,
+  note: limitedText("note", LIMITS.note),
+  savedReason: limitedText("reason", LIMITS.note),
   status: z.enum(PLACE_STATUSES).optional(),
 }).superRefine(spendRange);
 
+const rating = z.number().min(1, "Ratings go from 1 to 5.").max(5, "Ratings go from 1 to 5.").nullable().optional();
+
 export const foodItemSchema = z.object({
-  name: z.string().trim().min(1, "Name the dish"),
+  name: z.string().trim().min(1, "Name the dish.").max(LIMITS.name, tooLong("dish name", LIMITS.name)),
   category: z.enum(FOOD_ITEM_CATEGORIES).nullable().optional(),
-  rating: z.number().min(1).max(5).nullable().optional(),
-  comment: z.string().nullable().optional(),
+  rating,
+  comment: limitedText("dish comment", LIMITS.comment),
   isHighlight: z.boolean().optional(),
-  price: z.number().min(0).max(2000).nullable().optional(),
+  price: optionalAmount(2000, "The dish price"),
 });
+
+/** A real calendar date, no later than tomorrow so time zones never block "today". */
+const visitDate = z.string().refine((value) => {
+  const day = value.slice(0, 10);
+  const time = Date.parse(`${day}T12:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(time)) return false;
+  if (new Date(time).toISOString().slice(0, 10) !== day) return false;
+  return day >= "1950-01-01" && time <= Date.now() + 36 * 3_600_000;
+}, "Choose the date you went, today or earlier.");
 
 export const visitSchema = z.object({
   placeId: z.string().min(1),
-  visitedAt: z.string().min(4),
+  visitedAt: visitDate,
   occasion: z.enum(VISIT_OCCASIONS).nullable().optional(),
-  partySize: z.number().int().min(1).max(50).nullable().optional(),
-  rating: z.number().min(1).max(5).nullable().optional(),
-  thoughts: z.string().nullable().optional(),
-  spendPerPerson: z.number().min(0).max(5000).nullable().optional(),
+  partySize: optionalInteger(1, 50, "The number of people"),
+  rating,
+  thoughts: limitedText("thoughts", LIMITS.note),
+  spendPerPerson: optionalAmount(5000, "Spend per person"),
   wouldReturn: z.boolean().nullable().optional(),
-  tags: z.array(z.string()).max(12).optional(),
-  items: z.array(foodItemSchema).max(30).default([]),
+  tags: tagList,
+  items: z.array(foodItemSchema).max(30, "Log up to 30 dishes per visit.").default([]),
 });
 
 export const decideSchema = z.object({
@@ -244,9 +331,15 @@ export const decideSchema = z.object({
 
 export const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
-  password: z.string().min(8, "Use at least 8 characters"),
-  name: z.string().trim().max(80).optional(),
+  password: z.string().min(8, "Use at least 8 characters").max(200, "Use at most 200 characters"),
+  name: z.string().trim().max(80, tooLong("name", 80)).optional(),
 });
+
+/** What the forms send: amounts and links exactly as typed, checked on the server. */
+export type AddPlaceForm = z.input<typeof addPlaceSchema>;
+export type ManualPlaceForm = z.input<typeof manualPlaceSchema>;
+export type UpdatePlaceForm = z.input<typeof updatePlaceSchema>;
+export type VisitForm = z.input<typeof visitSchema>;
 
 export type AddPlaceInput = z.infer<typeof addPlaceSchema>;
 export type ManualPlaceInput = z.infer<typeof manualPlaceSchema>;

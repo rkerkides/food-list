@@ -41,6 +41,7 @@ export function AuthForm() {
                 required
                 autoComplete="email"
                 placeholder="you@example.com"
+                defaultValue={signInState.email}
               />
             </Field>
             <Field label="Password">
@@ -64,7 +65,7 @@ export function AuthForm() {
           <form action={signUp} className="space-y-4">
             {signUpState.error ? <Alert variant="error">{signUpState.error}</Alert> : null}
             <Field label="Name">
-              <Input name="name" autoComplete="name" placeholder="Reno" />
+              <Input name="name" autoComplete="name" maxLength={80} placeholder="What friends call you" defaultValue={signUpState.name} />
             </Field>
             <Field label="Email">
               <Input
@@ -73,6 +74,7 @@ export function AuthForm() {
                 required
                 autoComplete="email"
                 placeholder="you@example.com"
+                defaultValue={signUpState.email}
               />
             </Field>
             <Field label="Password" hint="At least 8 characters.">
@@ -80,6 +82,7 @@ export function AuthForm() {
                 name="password"
                 type="password"
                 required
+                minLength={8}
                 autoComplete="new-password"
                 placeholder="••••••••"
               />

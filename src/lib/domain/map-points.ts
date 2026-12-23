@@ -21,6 +21,7 @@ export function toMapPoints(prepared: PreparedPlace[]): MapPoint[] {
         city: place.city,
         publicRating: place.publicRating,
         personalRating: place.stats.personalRating,
+        ...(place.sharedBy ? { sharedBy: place.sharedBy } : {}),
         budgetText: formatBudgetRange(budget.min, budget.max, {
           approximate: budget.approximate,
         }),

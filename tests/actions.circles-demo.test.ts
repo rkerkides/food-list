@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Repositories } from "@/lib/data/repositories";
-import { addCircleMemberAction, createSharedCircleAction } from "@/app/actions/circles";
+import {
+  createSharedCircleAction,
+  inviteCircleMemberAction,
+  respondToCircleInvitationAction,
+} from "@/app/actions/circles";
 import { createSharedCircle, listSharedCircles } from "@/lib/services/circles";
 import { createSecondUser, createTestContext } from "./helpers";
 
@@ -34,19 +38,25 @@ beforeEach(() => {
   state.userId = "";
 });
 
-describe("addCircleMemberAction", () => {
-  it("still lets a real owner add a real member", async () => {
+describe("inviteCircleMemberAction", () => {
+  it("lets a real owner invite someone, who shares nothing until they accept", async () => {
     const { repos, ownerId, circleId } = await setup();
     const memberId = await createSecondUser(repos, "member@example.com");
     state.userId = ownerId;
-    expect(await addCircleMemberAction(circleId, "member@example.com")).toEqual({ ok: true });
+    expect(await inviteCircleMemberAction(circleId, "member@example.com")).toEqual({ ok: true });
+    expect(await repos.circles.accessibleUserIds(memberId)).toEqual([memberId]);
+    expect(await repos.circles.accessibleUserIds(ownerId)).toEqual([ownerId]);
+
+    state.userId = memberId;
+    expect(await respondToCircleInvitationAction(circleId, true)).toEqual({ ok: true });
     expect((await repos.circles.accessibleUserIds(memberId)).sort()).toEqual([ownerId, memberId].sort());
+    expect(await respondToCircleInvitationAction(circleId, true)).toMatchObject({ ok: false });
   });
 
   it("shows the demo message when a real owner adds the demo email", async () => {
     const { repos, ownerId, demoId, circleId } = await setup();
     state.userId = ownerId;
-    expect(await addCircleMemberAction(circleId, "demo@example.com")).toEqual(DEMO_ERROR);
+    expect(await inviteCircleMemberAction(circleId, "demo@example.com")).toEqual(DEMO_ERROR);
     expect(await repos.circles.accessibleUserIds(demoId)).toEqual([demoId]);
   });
 
@@ -54,7 +64,7 @@ describe("addCircleMemberAction", () => {
     const { repos, ownerId, demoId } = await setup();
     const demoCircleId = await repos.circles.create(demoId, "Seeded demo crew");
     state.userId = demoId;
-    expect(await addCircleMemberAction(demoCircleId, "owner@example.com")).toEqual(DEMO_ERROR);
+    expect(await inviteCircleMemberAction(demoCircleId, "owner@example.com")).toEqual(DEMO_ERROR);
     expect(await repos.circles.accessibleUserIds(ownerId)).toEqual([ownerId]);
   });
 });

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { STATUS_LABELS, type PlaceStatus, type PlaceWithStats } from "@/lib/domain/types";
 import { cn } from "@/lib/utils/cn";
+import { runAction } from "@/lib/utils/run-action";
 import { Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -21,11 +22,17 @@ import { deletePlaceAction, refreshPlaceAction, setPlaceStatusAction } from "@/a
 export function PlaceActions({ place, canDelete = true }: { place: PlaceWithStats; canDelete?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
 
   async function changeStatus(status: PlaceStatus) {
     setPending(status);
-    await setPlaceStatusAction(place.id, status);
+    setError(null);
+    const result = await runAction(() => setPlaceStatusAction(place.id, status));
     setPending(null);
+    if (!result.ok) {
+      setError(result.error ?? "That did not save. Try again.");
+      return;
+    }
     router.refresh();
   }
 
@@ -43,6 +50,7 @@ export function PlaceActions({ place, canDelete = true }: { place: PlaceWithStat
             <button
               key={status}
               type="button"
+              aria-pressed={place.status === status}
               disabled={pending !== null}
               onClick={() => changeStatus(status)}
               className={cn(
@@ -57,6 +65,7 @@ export function PlaceActions({ place, canDelete = true }: { place: PlaceWithStat
             </button>
           ))}
         </div>
+        {error ? <Alert variant="error">{error}</Alert> : null}
       </div>
     </div>
   );
@@ -93,9 +102,9 @@ export function RefreshButton({
         onClick={async () => {
           setPending(true);
           setResult(null);
-          const outcome = await refreshPlaceAction(placeId);
+          const outcome = await runAction(() => refreshPlaceAction(placeId));
           setPending(false);
-          setResult({ ok: outcome.ok, message: outcome.message });
+          setResult({ ok: outcome.ok, message: "message" in outcome ? outcome.message : outcome.error });
           router.refresh();
         }}
       >
@@ -115,9 +124,16 @@ export function DeletePlaceButton({ placeId }: { placeId: string }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setError(null);
+      }}
+    >
       <DialogTrigger asChild>
         <Button type="button" variant="ghost" size="sm" className="text-red-700 hover:bg-red-50">
           <Trash2 className="size-3.5" />
@@ -128,7 +144,8 @@ export function DeletePlaceButton({ placeId }: { placeId: string }) {
         <DialogHeader>
           <DialogTitle className="text-lg">Delete this place?</DialogTitle>
         </DialogHeader>
-        <DialogBody>
+        <DialogBody className="space-y-3">
+          {error ? <Alert variant="error">{error}</Alert> : null}
           <p className="text-sm text-ink-soft">
             This removes the place and every visit and dish recorded against it. Archiving keeps the
             history but hides it from your lists.
@@ -143,8 +160,13 @@ export function DeletePlaceButton({ placeId }: { placeId: string }) {
             disabled={pending}
             onClick={async () => {
               setPending(true);
-              await deletePlaceAction(placeId);
+              setError(null);
+              const result = await runAction(() => deletePlaceAction(placeId));
               setPending(false);
+              if (!result.ok) {
+                setError(result.error ?? "That place could not be deleted.");
+                return;
+              }
               setOpen(false);
               router.push("/places");
             }}

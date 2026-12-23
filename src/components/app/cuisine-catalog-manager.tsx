@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { runAction } from "@/lib/utils/run-action";
 import * as React from "react";
 
 export function CuisineCatalogManager({ initial }: { initial: { id: string; name: string }[] }) {
@@ -16,7 +17,7 @@ export function CuisineCatalogManager({ initial }: { initial: { id: string; name
   async function add() {
     setPending("new");
     setError(null);
-    const result = await addCuisineAction(newName);
+    const result = await runAction(() => addCuisineAction(newName));
     setPending(null);
     if (!result.ok) return setError(result.error);
     if (result.entry.source === "custom") {
@@ -34,7 +35,7 @@ export function CuisineCatalogManager({ initial }: { initial: { id: string; name
     if (!name || name === currentName) return;
     setPending(id);
     setError(null);
-    const result = await renameCuisineAction(id, name);
+    const result = await runAction(() => renameCuisineAction(id, name));
     setPending(null);
     if (!result.ok) return setError(result.error);
     setEntries((current) => current.map((entry) => (entry.id === id ? { ...entry, name } : entry)).sort((a, b) => a.name.localeCompare(b.name)));
@@ -43,7 +44,7 @@ export function CuisineCatalogManager({ initial }: { initial: { id: string; name
   async function remove(id: string) {
     setPending(id);
     setError(null);
-    const result = await removeCuisineAction(id);
+    const result = await runAction(() => removeCuisineAction(id));
     setPending(null);
     if (!result.ok) return setError(result.error);
     setEntries((current) => current.filter((entry) => entry.id !== id));
@@ -52,11 +53,11 @@ export function CuisineCatalogManager({ initial }: { initial: { id: string; name
   return (
     <div className="space-y-3">
       <p className="text-sm text-ink-muted">
-        The built-in cuisine set is shared and stable. Add a custom label here only when it is genuinely useful; rename updates every saved place that uses it, and removal is blocked while it is in use.
+        Common cuisines are built in. Add one here if yours is missing. Renaming updates every place that uses it; you can remove one once no place uses it.
       </p>
       {error ? <Alert variant="error">{error}</Alert> : null}
       <div className="flex gap-2">
-        <Input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="e.g. Ethiopian" maxLength={50} />
+        <Input aria-label="New cuisine name" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="e.g. Ethiopian" maxLength={50} />
         <Button type="button" variant="outline" onClick={add} disabled={!newName.trim() || pending !== null}>
           <Plus className="size-4" />
           Add
@@ -79,7 +80,7 @@ export function CuisineCatalogManager({ initial }: { initial: { id: string; name
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-ink-muted">No custom cuisine labels yet.</p>
+        <p className="text-sm text-ink-muted">You have not added any yet.</p>
       )}
     </div>
   );

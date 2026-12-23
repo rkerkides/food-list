@@ -11,7 +11,9 @@ export function PlaceToolbar({ count }: { count: number }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const view = searchParams.get("view") === "map" ? "map" : "grid";
-  const sort = (searchParams.get("sort") ?? "recommendation") as PlaceSort;
+  const city = searchParams.get("city");
+  const requested = (searchParams.get("sort") ?? "recommendation") as PlaceSort;
+  const sort = requested === "distance" && !city ? "recommendation" : requested;
 
   const setParam = (key: string, value: string | null) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -55,14 +57,16 @@ export function PlaceToolbar({ count }: { count: number }) {
           onChange={(event) =>
             setParam("sort", event.target.value === "recommendation" ? null : event.target.value)
           }
-          className="h-9 w-auto min-w-36 text-xs"
+          className="h-9 w-auto max-w-48 min-w-36 sm:max-w-64 sm:text-xs"
           aria-label="Sort places"
         >
-          {Object.entries(SORT_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
+          {Object.entries(SORT_LABELS)
+            .filter(([value]) => value !== "distance" || city)
+            .map(([value, label]) => (
+              <option key={value} value={value}>
+                {value === "distance" ? `Nearest to central ${city}` : label}
+              </option>
+            ))}
         </Select>
       </div>
     </div>

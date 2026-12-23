@@ -314,9 +314,10 @@ function buildReasons({
   const { place, items, budget, distanceKm } = prepared;
   const reasons: RecommendationReason[] = [];
   const personalRating = place.stats.personalRating;
+  const who = place.sharedBy ?? "You";
 
   if (distanceKm !== null) {
-    const origin = query.originLabel ?? query.area ?? place.area ?? place.city ?? "you";
+    const origin = query.originLabel ?? query.area ?? "you";
     reasons.push({
       label: `${formatDistanceKm(distanceKm)} from ${origin}`,
       sentiment: distanceScore >= 0.7 ? "positive" : "neutral",
@@ -330,14 +331,13 @@ function buildReasons({
     reasons.push({
       label:
         budget.source === "visit_history"
-          ? `You usually spend ${budgetText} here`
-          : `About ${budgetText}`,
+          ? budget.basedOnVisits === 1
+            ? `${who} spent ${budgetText.replace(/^~/, "")} here last time`
+            : `${who} usually ${place.sharedBy ? "spends" : "spend"} ${budgetText} here`
+          : `${budget.approximate ? "Roughly" : "Expect"} ${budgetText.replace(/^~/, "")}`,
       sentiment: overBudget ? "neutral" : "positive",
     });
   }
-
-  const cuisineLabel = place.cuisines.slice(0, 2).join(" · ");
-  if (cuisineLabel) reasons.push({ label: cuisineLabel, sentiment: "neutral" });
 
   const cuisineAffinity = place.cuisines
     .map((cuisine) => preferences.cuisineAffinity[cuisine.toLowerCase()])
@@ -347,7 +347,7 @@ function buildReasons({
   )[0];
   if (bestCuisine && bestCuisine.average >= 3.8) {
     reasons.push({
-      label: `You rate places like this ${formatRating(bestCuisine.average)} on average (${bestCuisine.count} visits)`,
+      label: `Places like this average ${formatRating(bestCuisine.average)} over ${bestCuisine.count} rated visits`,
       sentiment: "positive",
     });
   }
@@ -357,7 +357,7 @@ function buildReasons({
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))[0];
   if (highlight) {
     reasons.push({
-      label: `You rated the ${highlight.name} ${formatRating(highlight.rating)} here`,
+      label: `${who} rated the ${highlight.name} ${formatRating(highlight.rating)} here`,
       sentiment: "positive",
     });
   }
@@ -366,7 +366,7 @@ function buildReasons({
     const keywordStat = matchesPreferenceKeyword(query.foodQuery, preferences);
     if (keywordStat && keywordStat.average >= 4) {
       reasons.push({
-        label: `"${query.foodQuery}" is something you rate ${formatRating(keywordStat.average)}`,
+        label: `"${query.foodQuery}" averages ${formatRating(keywordStat.average)} in logged visits`,
         sentiment: "positive",
       });
     }
@@ -396,20 +396,20 @@ function buildReasons({
     const daysSince = lastVisited ? daysBetween(new Date(lastVisited), now) : null;
     if (daysSince !== null && daysSince > 120 && personalRating >= 4) {
       reasons.push({
-        label: `You rated it ${formatRating(personalRating)} — overdue a return`,
+        label: `${who} rated it ${formatRating(personalRating)} — overdue a return`,
         sentiment: "positive",
       });
     } else {
       reasons.push({
-        label: `You rated it ${formatRating(personalRating)} over ${visits.length} ${visits.length === 1 ? "visit" : "visits"}`,
+        label: `${who} rated it ${formatRating(personalRating)} over ${visits.length} ${visits.length === 1 ? "visit" : "visits"}`,
         sentiment: personalRating >= 4 ? "positive" : "neutral",
       });
     }
   } else {
-    reasons.push({ label: "You have been here but never rated it", sentiment: "neutral" });
+    reasons.push({ label: place.sharedBy ? `${who} has been here but never rated it` : "You have been here but never rated it", sentiment: "neutral" });
   }
 
-  if (place.status === "favourite") reasons.push({ label: "One of your favourites", sentiment: "positive" });
+  if (place.status === "favourite") reasons.push({ label: place.sharedBy ? `One of ${who}’s favourites` : "One of your favourites", sentiment: "positive" });
   if (isOpenNow === true) reasons.push({ label: "Open now", sentiment: "positive" });
   if (isOpenNow === false && query.openNow) {
     reasons.push({ label: "Closed right now — check the hours", sentiment: "neutral" });

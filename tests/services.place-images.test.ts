@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { addCircleMember, createSharedCircle } from "@/lib/services/circles";
+import { createSharedCircle } from "@/lib/services/circles";
 import {
   getViewableUploadedPlaceImage,
   resetPlaceImage,
@@ -7,7 +7,7 @@ import {
   setUploadedPlaceImage,
 } from "@/lib/services/place-images";
 import { createManualPlace } from "@/lib/services/places";
-import { createSecondUser, createTestContext } from "./helpers";
+import { createSecondUser, createTestContext, joinCircle } from "./helpers";
 
 // place-images imports `server-only`, which throws outside a React Server Components bundle.
 vi.mock("server-only", () => ({}));
@@ -21,7 +21,7 @@ async function setup() {
   const memberId = await createSecondUser(ctx.repos, "member@example.com");
   const outsiderId = await createSecondUser(ctx.repos, "outsider@example.com");
   const circleId = await createSharedCircle(ownerId, "Dinner crew", ctx.repos);
-  expect((await addCircleMember(ownerId, circleId, "member@example.com", ctx.repos)).status).toBe("added");
+  expect((await joinCircle(ownerId, circleId, "member@example.com", ctx.repos)).status).toBe("joined");
 
   const created = await createManualPlace(ownerId, { name: "Owner's Taverna", category: "restaurant" }, ctx.repos);
   if (created.status !== "created") throw new Error("Expected a created place");

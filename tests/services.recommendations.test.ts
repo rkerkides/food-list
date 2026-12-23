@@ -175,10 +175,31 @@ describe("where should we eat", () => {
       { repos: ctx.repos, seed: 42 },
     );
 
-    expect(strict.relaxed.length).toBeGreaterThan(0);
+    expect(strict.recommendations.length).toBeGreaterThan(0);
+    expect(strict.relaxed).toEqual([]); // surprise mode has its own notice
     for (const entry of strict.recommendations) {
       expect(entry.place.expectedSpendMin ?? 0).toBeLessThanOrEqual(15);
     }
+  });
+
+  it("mentions a relaxed filter only when it was really dropped", async () => {
+    const ctx = await createTestContext();
+    await seedLibrary(ctx.userId, ctx.repos);
+    const exact = await recommend(ctx.userId, { cuisines: ["Japanese"] }, { repos: ctx.repos, seed: 1 });
+    expect(exact.recommendations.every((entry) => entry.place.cuisines.includes("Japanese"))).toBe(true);
+    expect(exact.relaxed).toEqual([]);
+
+    const loosened = await recommend(ctx.userId, { cuisines: ["Martian"] }, { repos: ctx.repos, seed: 1 });
+    expect(loosened.recommendations.length).toBeGreaterThan(0);
+    expect(loosened.relaxed).toEqual(["the cuisine"]);
+  });
+
+  it("ignores a distance limit when there is no starting point, instead of hiding everything", async () => {
+    const ctx = await createTestContext();
+    await seedLibrary(ctx.userId, ctx.repos);
+    const outcome = await recommend(ctx.userId, { maxDistanceKm: 2 }, { repos: ctx.repos, seed: 1 });
+    expect(outcome.recommendations.length).toBeGreaterThan(0);
+    expect(outcome.recommendations.every((entry) => entry.distanceKm === null)).toBe(true);
   });
 
   it("explains an empty library instead of failing", async () => {

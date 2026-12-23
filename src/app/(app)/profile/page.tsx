@@ -4,13 +4,14 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Alert } from "@/components/ui/alert";
 import { AuthenticatedOnly, SignOutButton, DemoResetButton } from "@/components/app/profile-controls";
+import { CircleInvitations } from "@/components/app/circle-invitations";
 import { SharedCircles } from "@/components/app/shared-circles";
 import { CuisineCatalogManager } from "@/components/app/cuisine-catalog-manager";
 import { Stars } from "@/components/app/rating";
 import { requireUser } from "@/lib/auth/session";
 import { loadTasteInsights } from "@/lib/services/insights";
 import { loadUserLibrary } from "@/lib/services/library";
-import { listSharedCircles } from "@/lib/services/circles";
+import { listCircleInvitations, listSharedCircles } from "@/lib/services/circles";
 import { listCuisineCatalog } from "@/lib/services/cuisines";
 import { isSharedContentEditableByGroup } from "@/lib/services/sharing";
 import { describeProvider, resolveProviderId } from "@/lib/places";
@@ -23,10 +24,11 @@ export const metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
   const user = await requireUser();
-  const [insights, library, circles, cuisineCatalog, sharedContentEditableByGroup] = await Promise.all([
+  const [insights, library, circles, invitations, cuisineCatalog, sharedContentEditableByGroup] = await Promise.all([
     loadTasteInsights(user.id),
-    loadUserLibrary(user.id),
+    loadUserLibrary(user.id, { includeShared: false }),
     listSharedCircles(user.id),
+    listCircleInvitations(user.id),
     listCuisineCatalog(user.id),
     isSharedContentEditableByGroup(user.id),
   ]);
@@ -38,8 +40,8 @@ export default async function ProfilePage() {
       <header className="space-y-1.5">
         <h1 className="font-display text-3xl font-semibold">Your taste</h1>
         <p className="max-w-2xl text-sm text-ink-muted text-pretty">
-          Lightweight patterns inferred from your own visits and dish ratings — not a black box.
-          Small samples are deliberately down-weighted so one good meal never defines you.
+          Patterns from your own visits and dish ratings. A few visits count for less, so one good
+          meal never defines you.
         </p>
       </header>
 
@@ -155,6 +157,8 @@ export default async function ProfilePage() {
         </div>
       ) : null}
 
+      <CircleInvitations invitations={invitations} />
+
       <SharedCircles
         circles={circles}
         currentUserId={user.id}
@@ -163,8 +167,7 @@ export default async function ProfilePage() {
 
       <Card className="space-y-4 p-5">
         <div>
-          <h2 className="text-sm font-semibold tracking-wide text-ink-soft uppercase">Cuisine catalogue</h2>
-          <p className="mt-1 text-sm text-ink-muted">Controlled labels keep filters and taste insights consistent.</p>
+          <h2 className="text-sm font-semibold tracking-wide text-ink-soft uppercase">Your cuisines</h2>
         </div>
         <CuisineCatalogManager
           initial={cuisineCatalog
@@ -184,6 +187,8 @@ export default async function ProfilePage() {
             <dt className="text-xs text-ink-muted">Email</dt>
             <dd className="font-medium">{user.email}</dd>
           </div>
+          {user.isAdmin ? (
+            <>
           <div>
             <dt className="text-xs text-ink-muted">Places provider</dt>
             <dd className="flex items-center gap-2 font-medium">
@@ -205,21 +210,23 @@ export default async function ProfilePage() {
                 : "Local SQLite file"}
             </dd>
           </div>
+            </>
+          ) : null}
         </dl>
 
-        <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
           {user.isAdmin ? (
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" size="sm">
               <Link href="/profile/admin">Manage users</Link>
             </Button>
           ) : null}
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" size="sm">
             <Link href="/profile/data-status">
               <ListChecks className="size-4" />
               Data status
             </Link>
           </Button>
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" size="sm">
             <Link href="/profile/review-queue">
               <ClipboardList className="size-4" />
               Review queue
@@ -233,7 +240,7 @@ export default async function ProfilePage() {
 
       <p className="pb-4 text-xs text-ink-muted">
         {library.preferences.visitCount > 0
-          ? `Based on ${library.preferences.visitCount} visits and ${library.preferences.ratedVisitCount} ratings. Average personal rating ${library.preferences.averagePersonalRating ? formatRating(library.preferences.averagePersonalRating) : "—"}.`
+          ? `Based on ${library.preferences.visitCount} ${library.preferences.visitCount === 1 ? "visit" : "visits"} and ${library.preferences.ratedVisitCount} ${library.preferences.ratedVisitCount === 1 ? "rating" : "ratings"}. Average rating ${library.preferences.averagePersonalRating ? formatRating(library.preferences.averagePersonalRating) : "—"}.`
           : "No visit history yet — your taste profile will fill in as you log visits."}
       </p>
     </div>

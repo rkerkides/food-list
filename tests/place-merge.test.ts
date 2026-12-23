@@ -41,6 +41,16 @@ describe("external data merging", () => {
     expect(merged.values.expectedSpendMax).toBe(35);
   });
 
+  it("carries the provider's original hours text through a refresh", () => {
+    const existing = makePlace({ id: "plc_h", externalMeta: { openingHoursRaw: "Mo-Su 12:00-23:00", reviewContradictions: [] } });
+    const merged = mergeExternalPlaceData(
+      existing,
+      providerResult({ externalMeta: { openingHoursRaw: "Mo-Sa 18:00-22:00; Su off" } }),
+      { mode: "refresh" },
+    );
+    expect(merged.values.externalMeta).toMatchObject({ openingHoursRaw: "Mo-Sa 18:00-22:00; Su off", reviewContradictions: [] });
+  });
+
   it("never overwrites a field the user has edited", () => {
     const existing = makePlace({
       id: "plc_1",
@@ -111,6 +121,21 @@ describe("duplicate detection", () => {
       existing,
     );
     expect(match?.reason).toBe("same_name_nearby");
+  });
+
+  it("compares names written in Greek instead of treating them all as equal", () => {
+    const at = { latitude: 35.17, longitude: 33.36 };
+    const existing = [makePlace({ id: "plc_e", name: "Ταβέρνα ο Γιάννης", city: null, ...at })];
+    const near = (name: string) => findDuplicate({ name, provider: "manual" as const, ...at }, existing);
+    expect(near("Καφενείο Αθηνά")).toBeNull();
+    expect(near("ΤΑΒΕΡΝΑ Ο ΓΙΑΝΝΗΣ")?.reason).toBe("same_name_nearby");
+    expect(findDuplicate({ name: "!!!", provider: "manual" }, [makePlace({ id: "plc_f", name: "???" })])).toBeNull();
+  });
+
+  it("asks about a same-name place when nothing tells the two apart", () => {
+    const existing = [makePlace({ id: "plc_d", name: "Tocayo Cocina", city: null, latitude: null, longitude: null })];
+    const candidate = { name: "Tocayo Cocina", provider: "manual" as const };
+    expect(findDuplicate(candidate, existing)?.reason).toBe("same_name_only");
   });
 
   it("ignores a same-name venue in another city", () => {

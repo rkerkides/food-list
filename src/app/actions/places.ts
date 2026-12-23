@@ -12,9 +12,9 @@ import {
   VENUE_BUDGET_MESSAGE,
   venueLinkSubmissionSchema,
   venueReviewSchema,
-  type AddPlaceInput,
-  type ManualPlaceInput,
-  type UpdatePlaceInput,
+  type AddPlaceForm,
+  type ManualPlaceForm,
+  type UpdatePlaceForm,
 } from "@/lib/domain/schemas";
 import {
   VENUE_LINK_SUBMISSION_STATUSES,
@@ -29,8 +29,9 @@ import {
   setPlaceStatus,
   updatePlace,
 } from "@/lib/services/places";
-import { validateCuisines } from "@/lib/services/cuisines";
+import { validateCuisines, validatePlaceCuisines } from "@/lib/services/cuisines";
 import { resolveEditablePlace } from "@/lib/services/sharing";
+import type { DuplicateMatch } from "@/lib/domain/place-merge";
 import { enqueueLinkedVenueForReview, reviewVenueLink, submitVenueLink } from "@/lib/services/venue-link-submissions";
 import { completeVenueReview, dismissVenueReviewContradiction, type VenueReviewDetails } from "@/lib/services/venue-review";
 
@@ -52,12 +53,13 @@ export async function enqueueLinkedVenueForReviewAction(placeId: string): Promis
     revalidatePath("/profile/review-queue");
     return { ok: true };
   }
-  return { ok: false, error: result.status === "already_queued" ? "This venue is already in the review queue." : result.status === "no_link" ? "This venue has no Google Maps link." : "That venue could not be found." };
+  return { ok: false, error: result.status === "already_queued" ? "This venue is already in the review queue." : result.status === "forbidden" ? "Only the person who saved this place can change it." : result.status === "no_link" ? "This venue has no Google Maps link." : "That venue could not be found." };
 }
 
 export async function reviewVenueLinkAction(id: string, status: VenueLinkSubmissionStatus, reviewNote: string | null) {
   const user = await requireUser();
-  if (!(VENUE_LINK_SUBMISSION_STATUSES as readonly string[]).includes(status)) {
+  // Completing adds the venue, so it only happens through completeVenueLinkReviewAction.
+  if (!(VENUE_LINK_SUBMISSION_STATUSES as readonly string[]).includes(status) || status === "completed") {
     return { ok: false as const, error: "Choose a valid review status." };
   }
   const note = reviewNoteSchema.safeParse(reviewNote);
@@ -127,21 +129,24 @@ export type AddPlaceResult =
       duplicate?: { placeId: string; name: string; reason: string };
     };
 
-/** Add flows keep a generic message, except when the spend-range rule is the only problem. */
-function placeValidationError(issues: { message: string }[]) {
-  return issues.length === 1 && issues[0].message === SPEND_RANGE_MESSAGE ? SPEND_RANGE_MESSAGE : "Those details were not valid.";
+/** Names the first thing to fix. A problem inside the search result itself is not something the user can edit. */
+function placeValidationError(issues: { path: PropertyKey[]; message: string }[]) {
+  const issue = issues[0];
+  if (!issue || issue.path[0] === "result") return "That search result could not be read. Go back and choose it again.";
+  return issue.message;
 }
 
-export async function addPlaceAction(input: AddPlaceInput): Promise<AddPlaceResult> {
+export async function addPlaceAction(input: AddPlaceForm): Promise<AddPlaceResult> {
   const user = await requireUser();
   const parsed = addPlaceSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: placeValidationError(parsed.error.issues), code: "validation" };
   }
 
-  const cuisineCheck = await validateCuisines(
+  const cuisineCheck = await validatePlaceCuisines(
     user.id,
     parsed.data.cuisines ?? parsed.data.result.cuisines,
+    parsed.data.result.cuisines,
   );
   if (!cuisineCheck.ok) return { ok: false, error: cuisineCheck.error, code: "validation" };
   parsed.data.cuisines = cuisineCheck.cuisines;
@@ -164,9 +169,7 @@ export async function addPlaceAction(input: AddPlaceInput): Promise<AddPlaceResu
         reason:
           outcome.status === "already_saved"
             ? "It is already in your list"
-            : outcome.duplicate.reason === "same_name_nearby"
-              ? "Same name, very close by"
-              : "Same name in the same city",
+            : duplicateReason(outcome.duplicate.reason),
       },
     };
   } catch (error) {
@@ -175,7 +178,7 @@ export async function addPlaceAction(input: AddPlaceInput): Promise<AddPlaceResu
   }
 }
 
-export async function createManualPlaceAction(input: ManualPlaceInput): Promise<AddPlaceResult> {
+export async function createManualPlaceAction(input: ManualPlaceForm): Promise<AddPlaceResult> {
   const user = await requireUser();
   const parsed = manualPlaceSchema.safeParse(input);
   if (!parsed.success) {
@@ -201,16 +204,14 @@ export async function createManualPlaceAction(input: ManualPlaceInput): Promise<
       placeId: outcome.duplicate.place.id,
       name: outcome.duplicate.place.name,
       reason:
-        outcome.duplicate.reason === "same_name_nearby"
-          ? "Same name, very close by"
-          : "Same name in the same city",
+        duplicateReason(outcome.duplicate.reason),
     },
   };
 }
 
 export async function updatePlaceAction(
   placeId: string,
-  input: UpdatePlaceInput,
+  input: UpdatePlaceForm,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await requireUser();
   const parsed = updatePlaceSchema.safeParse(input);
@@ -231,7 +232,11 @@ export async function updatePlaceAction(
   }
 
   if (parsed.data.cuisines !== undefined) {
-    const cuisineCheck = await validateCuisines(access.ownerUserId, parsed.data.cuisines);
+    const cuisineCheck = await validatePlaceCuisines(
+      access.ownerUserId,
+      parsed.data.cuisines,
+      access.place?.cuisines ?? [],
+    );
     if (!cuisineCheck.ok) return { ok: false, error: cuisineCheck.error };
     parsed.data.cuisines = cuisineCheck.cuisines;
   }
@@ -311,4 +316,17 @@ export async function refreshPlaceAction(placeId: string): Promise<RefreshAction
     changed: outcome.changed,
     preserved: outcome.preserved,
   };
+}
+
+function duplicateReason(reason: DuplicateMatch["reason"]): string {
+  switch (reason) {
+    case "provider_id":
+      return "It is the same venue";
+    case "same_name_nearby":
+      return "Same name, very close by";
+    case "same_name_address":
+      return "Same name in the same city";
+    case "same_name_only":
+      return "Same name, and no city to tell them apart";
+  }
 }

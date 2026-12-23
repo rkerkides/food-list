@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Stars } from "./rating";
 import { DeleteVisitButton, LogVisitDialog } from "./log-visit-dialog";
 import {
+  FOOD_ITEM_CATEGORY_LABELS,
   OCCASION_LABELS,
   type FoodItem,
   type PlaceWithStats,
@@ -31,8 +32,9 @@ export function HighlightsGrid({
   if (highlights.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-sm text-ink-muted">
-        No dishes logged yet. Add them when you log a visit and they will appear here as your
-        personal highlights.
+        {items.length > 0
+          ? "No highlights yet. Dishes rated 4 or more, or marked as a standout, appear here."
+          : "No dishes logged yet. Dishes added to a visit and rated 4 or more appear here."}
       </p>
     );
   }
@@ -50,7 +52,7 @@ export function HighlightsGrid({
               <div className="min-w-0">
                 <p className="truncate font-medium">{item.name}</p>
                 <p className="text-xs text-ink-muted">
-                  {item.category ? `${item.category} · ` : ""}
+                  {item.category ? `${FOOD_ITEM_CATEGORY_LABELS[item.category]} · ` : ""}
                   {visit && isImportedHistory(visit)
                     ? "From previous list"
                     : visit
@@ -91,7 +93,7 @@ export function OrderSuggestions({
   placeName: string;
 }) {
   const ranked = [...items]
-    .filter((item) => typeof item.rating === "number")
+    .filter((item) => (item.rating ?? 0) >= 3.5)
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
     .slice(0, 3);
   const avoid = items.filter((item) => (item.rating ?? 5) <= 2.5).slice(0, 2);
@@ -119,8 +121,9 @@ export function OrderSuggestions({
     return (
       <Card className="p-5">
         <p className="text-sm text-ink-muted">
-          You have visited {placeName} but have not rated any dishes yet. Add a dish rating next
-          time and we will remember what to order.
+          {items.some((item) => item.rating != null)
+            ? "None of the dishes you rated here stood out, so there is nothing to order again yet."
+            : `You have visited ${placeName} but have not rated any dishes yet. Add a dish rating next time and we will remember what to order.`}
         </p>
       </Card>
     );
@@ -150,7 +153,7 @@ export function OrderSuggestions({
       </ul>
       {avoid.length > 0 ? (
         <p className="mt-4 border-t border-line pt-3 text-xs text-ink-muted">
-          Skipped last time: {avoid.map((item) => item.name).join(", ")}
+          Not worth repeating: {avoid.map((item) => item.name).join(", ")}
         </p>
       ) : null}
     </Card>
@@ -178,8 +181,10 @@ export function VisitTimeline({
           <p className="font-medium">Not visited yet</p>
           <p className="text-sm text-ink-muted text-pretty">
             {place.savedReason
-              ? `You saved it because: “${place.savedReason}”.`
-              : "Log your first visit to start building a history here."}
+              ? `${place.sharedBy ? `${place.sharedBy} saved it` : "You saved it"} because: “${place.savedReason}”.`
+              : canEdit
+                ? "Log your first visit to start building a history here."
+                : "No visits have been logged here."}
           </p>
         </div>
         {canEdit ? <LogVisitDialog placeId={place.id} placeName={place.name} /> : null}
@@ -213,7 +218,7 @@ export function VisitTimeline({
                 ) : null}
               </div>
               <p className="text-xs text-ink-muted">
-                {visit.partySize ? `${visit.partySize} people · ` : ""}
+                {visit.partySize ? `${visit.partySize} ${visit.partySize === 1 ? "person" : "people"} · ` : ""}
                 {visit.spendPerPerson != null
                   ? `${formatEur(visit.spendPerPerson)} per person`
                   : "Spend not recorded"}
@@ -265,7 +270,7 @@ export function VisitTimeline({
               aria-hidden="true"
               tabIndex={-1}
             >
-              Visit {visits.indexOf(visit) + 1} of {visits.length}
+              Visit {visits.length - visits.indexOf(visit)} of {visits.length}
             </Link>
             {canEdit ? <div className="flex items-center gap-1">
               <LogVisitDialog

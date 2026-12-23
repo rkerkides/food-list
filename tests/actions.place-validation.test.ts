@@ -96,11 +96,11 @@ describe("spend range on place actions", () => {
     expect((await repos.places.listByUser(userId)).map((p) => p.name)).toEqual(["Status Taverna"]);
   });
 
-  it("keeps the generic message when the inverted range comes with another problem", async () => {
+  it("names the first problem when there are several", async () => {
     const { repos, userId } = await setup();
     expect(
       await createManualPlaceAction({ name: "X", category: "restaurant", expectedSpendMin: 40, expectedSpendMax: 20 }),
-    ).toMatchObject({ ok: false, error: "Those details were not valid.", code: "validation" });
+    ).toMatchObject({ ok: false, error: "Give the place a name.", code: "validation" });
     expect((await repos.places.listByUser(userId)).map((p) => p.name)).toEqual(["Status Taverna"]);
   });
 
@@ -308,6 +308,7 @@ describe("reviewVenueLinkAction", () => {
     const { repos, userId } = await setup();
     const submission = await queueSubmission(repos, userId);
     expect(await reviewVenueLinkAction(submission.id, "in_review", "n".repeat(1000))).toEqual({ ok: true });
+    expect(await reviewVenueLinkAction(submission.id, "completed", null)).toMatchObject({ ok: false });
     expect(await repos.venueLinkSubmissions.findById(submission.id)).toMatchObject({ status: "in_review", reviewNote: "n".repeat(1000) });
   });
 });

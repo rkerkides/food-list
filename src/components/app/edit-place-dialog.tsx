@@ -1,6 +1,5 @@
 "use client";
 
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,6 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { FormError } from "@/components/ui/form-error";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import {
   PLACE_STOCK_IMAGES,
@@ -21,6 +21,7 @@ import {
 import { CATEGORY_LABELS, PLACE_CATEGORIES, type PlaceCategory } from "@/lib/domain/types";
 import type { PlaceWithStats } from "@/lib/domain/types";
 import { cn } from "@/lib/utils/cn";
+import { CONNECTION_MESSAGE, runAction } from "@/lib/utils/run-action";
 import { ImageIcon, Loader2, Pencil, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -67,7 +68,7 @@ export function EditPlaceDialog({ place, canAddToReviewQueue = false }: { place:
     }
 
     try {
-      const result = await updatePlaceAction(place.id, {
+      const result = await runAction(() => updatePlaceAction(place.id, {
         name: String(form.get("name") ?? "").trim(),
         category: (form.get("category") as PlaceCategory) ?? place.category,
         city: valueOrNull(form.get("city")),
@@ -78,11 +79,11 @@ export function EditPlaceDialog({ place, canAddToReviewQueue = false }: { place:
         phone: valueOrNull(form.get("phone")),
         cuisines,
         tags: splitList(form.get("tags")),
-        expectedSpendMin: numberOrNull(form.get("expectedSpendMin")),
-        expectedSpendMax: numberOrNull(form.get("expectedSpendMax")),
+        expectedSpendMin: valueOrNull(form.get("expectedSpendMin")),
+        expectedSpendMax: valueOrNull(form.get("expectedSpendMax")),
         note: valueOrNull(form.get("note")),
         savedReason: valueOrNull(form.get("savedReason")),
-      });
+      }));
 
       if (!result.ok) {
         setError(result.error);
@@ -100,7 +101,7 @@ export function EditPlaceDialog({ place, canAddToReviewQueue = false }: { place:
       setOpen(false);
       router.refresh();
     } catch {
-      setError("Could not save your changes. Please try again.");
+      setError(CONNECTION_MESSAGE);
     } finally {
       setPending(false);
     }
@@ -109,7 +110,7 @@ export function EditPlaceDialog({ place, canAddToReviewQueue = false }: { place:
   async function addToReviewQueue() {
     setPending(true);
     setError(null);
-    const result = await enqueueLinkedVenueForReviewAction(place.id);
+    const result = await runAction(() => enqueueLinkedVenueForReviewAction(place.id));
     setPending(false);
     if (!result.ok) { setError(result.error); return; }
     setOpen(false);
@@ -171,12 +172,12 @@ export function EditPlaceDialog({ place, canAddToReviewQueue = false }: { place:
         <DialogHeader>
           <DialogTitle className="text-xl">Edit place</DialogTitle>
           <p className="text-sm text-ink-muted">
-            Anything you change here stops being overwritten by provider refreshes.
+            What you change here is kept when the venue details are refreshed.
           </p>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <DialogBody className="space-y-4">
-            {error ? <Alert variant="error">{error}</Alert> : null}
+            {error ? <FormError>{error}</FormError> : null}
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Name">
                 <Input name="name" defaultValue={place.name} required />
@@ -303,8 +304,8 @@ export function EditPlaceDialog({ place, canAddToReviewQueue = false }: { place:
             >
               <Input
                 name="googleMapsUrl"
-                type="url"
                 inputMode="url"
+                autoCapitalize="none"
                 placeholder="https://www.google.com/maps/place/..."
                 defaultValue={place.googleMapsUrl ?? ""}
               />
@@ -312,22 +313,22 @@ export function EditPlaceDialog({ place, canAddToReviewQueue = false }: { place:
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Website">
-                <Input name="website" defaultValue={place.website ?? ""} />
+                <Input name="website" inputMode="url" autoCapitalize="none" defaultValue={place.website ?? ""} />
               </Field>
               <Field label="Phone">
-                <Input name="phone" defaultValue={place.phone ?? ""} />
+                <Input name="phone" type="tel" defaultValue={place.phone ?? ""} />
               </Field>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Expected spend from" hint="€ per person — marks the budget as yours">
+              <Field label="Expected spend from" hint="In euro, per person.">
                 <Input
                   name="expectedSpendMin"
                   inputMode="decimal"
                   defaultValue={place.expectedSpendMin ?? ""}
                 />
               </Field>
-              <Field label="Expected spend to" hint="€ per person">
+              <Field label="Expected spend to" hint="In euro, per person.">
                 <Input
                   name="expectedSpendMax"
                   inputMode="decimal"
@@ -380,13 +381,6 @@ function valueOrNull(value: FormDataEntryValue | null): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed.length === 0 ? null : trimmed;
-}
-
-function numberOrNull(value: FormDataEntryValue | null): number | null {
-  const raw = valueOrNull(value);
-  if (raw === null) return null;
-  const parsed = Number(raw.replace(",", "."));
-  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function splitList(value: FormDataEntryValue | null): string[] {

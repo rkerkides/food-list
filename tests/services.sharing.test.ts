@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { addCircleMember, createSharedCircle, deleteSharedCircle, removeCircleMember } from "@/lib/services/circles";
+import { createSharedCircle, deleteSharedCircle, removeCircleMember } from "@/lib/services/circles";
 import { createManualPlace, deletePlace } from "@/lib/services/places";
 import { resolveEditablePlace, resolveEditableVisit, setSharedContentEditableByGroup } from "@/lib/services/sharing";
 import { deleteVisit, listVisitsWithItems, logVisit } from "@/lib/services/visits";
-import { createSecondUser, createTestContext } from "./helpers";
+import { createSecondUser, createTestContext, joinCircle } from "./helpers";
 
 /** Owner with one place and one visit; member shares a circle with the owner; outsider shares none. */
 async function setup({ editableByGroup }: { editableByGroup: boolean }) {
@@ -13,7 +13,7 @@ async function setup({ editableByGroup }: { editableByGroup: boolean }) {
   const outsiderId = await createSecondUser(ctx.repos, "outsider@example.com");
 
   const circleId = await createSharedCircle(ownerId, "Dinner crew", ctx.repos);
-  expect((await addCircleMember(ownerId, circleId, "member@example.com", ctx.repos)).status).toBe("added");
+  expect((await joinCircle(ownerId, circleId, "member@example.com", ctx.repos)).status).toBe("joined");
   await setSharedContentEditableByGroup(ownerId, editableByGroup, ctx.repos);
 
   const created = await createManualPlace(ownerId, { name: "Owner's Taverna", category: "restaurant" }, ctx.repos);

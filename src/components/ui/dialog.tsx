@@ -15,8 +15,14 @@ export function DialogContent({
   className,
   children,
   hideClose,
+  onInput,
+  onOpenAutoFocus,
+  onInteractOutside,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { hideClose?: boolean }) {
+  // Once something is typed, a stray tap beside the dialog must not throw it away.
+  const typed = React.useRef(false);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/45 backdrop-blur-[2px] data-[state=open]:animate-fade" />
@@ -30,6 +36,22 @@ export function DialogContent({
           "data-[state=open]:animate-scale-in",
           className,
         )}
+        onOpenAutoFocus={(event) => {
+          typed.current = false;
+          onOpenAutoFocus?.(event);
+        }}
+        onInput={(event) => {
+          if (!(event.target as HTMLElement).closest("[data-transient]")) typed.current = true;
+          onInput?.(event);
+        }}
+        onInteractOutside={(event) => {
+          if (typed.current) event.preventDefault();
+          onInteractOutside?.(event);
+        }}
+        onEscapeKeyDown={(event) => {
+          if (typed.current && !window.confirm("Close without saving what you typed?")) event.preventDefault();
+          onEscapeKeyDown?.(event);
+        }}
         {...props}
       >
         {children}
@@ -49,7 +71,7 @@ export function DialogContent({
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col gap-1 border-b border-line px-5 py-4 pr-14", className)}
+      className={cn("flex flex-col gap-1 border-b border-line px-5 py-4 pr-14 [overflow-wrap:anywhere]", className)}
       {...props}
     />
   );

@@ -40,11 +40,11 @@ export function PwaInstallButton() {
       <Button
         type="button"
         variant="outline"
-        size="icon-sm"
+        size="sm"
         onClick={() => (prompt ? void install(prompt) : setHelpOpen(true))}
         aria-label="Install Trapezi app"
         title="Install Trapezi"
-        className="w-auto px-2.5 min-[375px]:px-3"
+        className="px-2.5 min-[375px]:px-3.5 [@media(display-mode:standalone)]:hidden"
       >
         <Download className="size-3.5" />
         <span className="hidden min-[375px]:inline">Install</span>
@@ -60,13 +60,18 @@ export function PwaInstallButton() {
           </DialogHeader>
           <DialogBody className="space-y-3 text-sm text-ink-soft">
             <p>
-              In Brave, open the menu <strong className="text-ink">⋮</strong> and choose
-              <strong className="text-ink"> Install Trapezi</strong>. Depending on your version,
-              it may appear under <strong className="text-ink">Save and share</strong>.
+              <strong className="text-ink">iPhone or iPad:</strong> in Safari, tap Share, then{" "}
+              <strong className="text-ink">Add to Home Screen</strong>.
+            </p>
+            <p>
+              <strong className="text-ink">Android or computer:</strong> open the browser menu{" "}
+              <strong className="text-ink">⋮</strong> and choose{" "}
+              <strong className="text-ink">Install</strong> or{" "}
+              <strong className="text-ink">Add to Home screen</strong>. In some versions it is under{" "}
+              <strong className="text-ink">Save and share</strong>.
             </p>
             <p className="rounded-xl bg-surface-muted p-3 text-xs text-ink-muted">
-              If it is not listed yet, reload this page once after the app has finished loading.
-              Brave only shows its native option after it has checked the manifest and offline support.
+              Not listed yet? Reload this page once, then open the menu again.
             </p>
           </DialogBody>
           <DialogFooter>

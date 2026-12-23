@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
-import { visitSchema, type VisitInput } from "@/lib/domain/schemas";
+import { visitSchema, type VisitForm } from "@/lib/domain/schemas";
 import { VisitError, deleteVisit, logVisit, updateVisit } from "@/lib/services/visits";
 import { resolveEditablePlace, resolveEditableVisit } from "@/lib/services/sharing";
 
@@ -10,7 +10,7 @@ export type VisitActionResult =
   | { ok: true; visitId: string; items: number }
   | { ok: false; error: string };
 
-export async function logVisitAction(input: VisitInput): Promise<VisitActionResult> {
+export async function logVisitAction(input: VisitForm): Promise<VisitActionResult> {
   const user = await requireUser();
   const parsed = visitSchema.safeParse(input);
   if (!parsed.success) {
@@ -39,7 +39,7 @@ export async function logVisitAction(input: VisitInput): Promise<VisitActionResu
 
 export async function updateVisitAction(
   visitId: string,
-  input: VisitInput,
+  input: VisitForm,
 ): Promise<VisitActionResult> {
   const user = await requireUser();
   const parsed = visitSchema.safeParse(input);

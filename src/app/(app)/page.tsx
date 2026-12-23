@@ -10,9 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireUser } from "@/lib/auth/session";
+import { CircleInvitations } from "@/components/app/circle-invitations";
+import { listCircleInvitations } from "@/lib/services/circles";
 import { loadDashboard } from "@/lib/services/dashboard";
 import { OCCASION_LABELS } from "@/lib/domain/types";
-import { formatDate, formatRating, relativeTime } from "@/lib/utils/format";
+import { formatDate, formatEur, formatRating, relativeTime } from "@/lib/utils/format";
 import { describeProvider } from "@/lib/places";
 import {
   CalendarClock,
@@ -36,7 +38,10 @@ const QUICK_CHIPS = [
 export default async function HomePage() {
   const user = await requireUser();
   const provider = describeProvider();
-  const data = await loadDashboard(user.id);
+  const [data, invitations] = await Promise.all([
+    loadDashboard(user.id),
+    listCircleInvitations(user.id),
+  ]);
   const { counts, topPick } = data;
   const firstName = user.name.split(" ")[0];
   const greeting = greetingFor(new Date());
@@ -56,13 +61,13 @@ export default async function HomePage() {
             </h1>
             {counts.places > 0 ? (
               <p className="text-sm text-ink-muted">
-                {counts.places} places saved · {counts.visits} visits · {counts.dishes} dishes
-                remembered
+                {plural(counts.places, "place")} saved · {plural(counts.visits, "visit")} ·{" "}
+                {plural(counts.dishes, "dish", "dishes")} remembered
               </p>
             ) : null}
           </div>
 
-          <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          <div className="no-scrollbar scroll-fade -mx-1 flex gap-2 overflow-x-auto px-1 pr-10 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:[mask-image:none]">
             {QUICK_CHIPS.map((chip) => {
               const Icon = chip.icon;
               return (
@@ -79,6 +84,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <CircleInvitations invitations={invitations} />
 
       {provider.mode === "demo" ? (
         <Alert variant="info" title="Running on demo data">
@@ -166,9 +173,9 @@ export default async function HomePage() {
         <Section
           title="Recently saved"
           subtitle="Added to your list, not tried yet"
-          action={{ label: "All places", href: "/places?visitState=unvisited" }}
+          action={{ label: "See all", href: "/places?visitState=unvisited" }}
         >
-          <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
+          <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
             {data.recentlySaved.slice(0, 6).map((place) => (
               <PlaceCard
                 key={place.id}
@@ -180,12 +187,12 @@ export default async function HomePage() {
         </Section>
       ) : null}
 
-      <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[1.15fr_1fr]">
         {data.wantToTry.length > 0 ? (
           <Section
             title="Want to try"
             subtitle="Your highest-interest unvisited places"
-            action={{ label: "Wishlist", href: "/places?wishlist=1" }}
+            action={{ label: "See all", href: "/places?wishlist=1" }}
           >
             <Card className="divide-y divide-line">
               {data.wantToTry.map((place) => (
@@ -226,7 +233,7 @@ export default async function HomePage() {
         <Section
           title="Recent visits"
           subtitle="What you have been eating lately"
-          action={{ label: "Places", href: "/places?visitState=visited&sort=recently_visited" }}
+          action={{ label: "See all", href: "/places?visitState=visited&sort=recently_visited" }}
         >
           {data.recentVisits.length === 0 ? (
             <EmptyState
@@ -258,7 +265,7 @@ export default async function HomePage() {
                     <p className="text-xs text-ink-muted">
                       {formatDate(visit.visitedAt)}
                       {visit.occasion ? ` · ${OCCASION_LABELS[visit.occasion]}` : ""}
-                      {visit.spendPerPerson ? ` · €${visit.spendPerPerson}/person` : ""}
+                      {visit.spendPerPerson ? ` · ${formatEur(visit.spendPerPerson)}/person` : ""}
                     </p>
                     {visit.thoughts ? (
                       <p className="line-clamp-2 text-sm text-ink-soft text-pretty">
@@ -287,7 +294,7 @@ export default async function HomePage() {
         <Section
           title="Rediscover"
           subtitle="Places you liked, but have not been back to in a while"
-          action={{ label: "Longest since visit", href: "/places?sort=longest_since_visit" }}
+          action={{ label: "See all", href: "/places?sort=longest_since_visit" }}
         >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {data.rediscover.map((place) => (
@@ -320,7 +327,7 @@ export default async function HomePage() {
           subtitle="The dishes worth going back for"
           action={{ label: "Your taste", href: "/profile" }}
         >
-          <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
+          <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
             {data.highlights.slice(0, 6).map(({ item, place }) => (
               <Link
                 key={item.id}
@@ -349,6 +356,10 @@ export default async function HomePage() {
       ) : null}
     </div>
   );
+}
+
+function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 function greetingFor(date: Date): string {

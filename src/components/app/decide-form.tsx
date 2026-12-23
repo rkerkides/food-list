@@ -45,14 +45,23 @@ export function DecideForm({
 }) {
   const router = useRouter();
   const [state, setState] = React.useState<DecideFormState>(initial);
-  const [pending, setPending] = React.useState(false);
+  const [pending, startTransition] = React.useTransition();
   const [locationState, setLocationState] = React.useState<"idle" | "finding" | "ready" | "error">(
     initial.originLatitude != null && initial.originLongitude != null ? "ready" : "idle",
   );
   const [locationMessage, setLocationMessage] = React.useState<string | null>(null);
   const [address, setAddress] = React.useState("");
 
-  const submit = (extra: Record<string, string> = {}) => {
+  const hasOrigin = Boolean(state.area) || (state.originLatitude != null && state.originLongitude != null);
+
+  const submit = async (extra: Record<string, string> = {}) => {
+    // An address that was typed but not applied yet still counts.
+    const located = address.trim() ? await locateTypedAddress() : null;
+    if (address.trim() && !located) return;
+    show({ ...state, ...located }, extra);
+  };
+
+  const show = (state: DecideFormState, extra: Record<string, string>) => {
     const params = new URLSearchParams(extra);
     if (state.area) params.set("area", state.area);
     if (state.originLatitude != null && state.originLongitude != null) {
@@ -60,7 +69,7 @@ export function DecideForm({
       params.set("lng", String(state.originLongitude));
       if (state.originLabel) params.set("origin", state.originLabel);
     }
-    if (state.maxDistanceKm < 60) params.set("maxDistance", String(state.maxDistanceKm));
+    if (state.maxDistanceKm < 60 && (state.area || state.originLatitude != null)) params.set("maxDistance", String(state.maxDistanceKm));
     if (state.cuisines.length) params.set("cuisine", state.cuisines.join(","));
     if (state.foodQuery.trim()) params.set("food", state.foodQuery.trim());
     if (state.maxSpend < 120) params.set("maxSpend", String(state.maxSpend));
@@ -72,9 +81,7 @@ export function DecideForm({
     if (state.openNow) params.set("openNow", "1");
     if (state.favouritesOnly) params.set("fav", "1");
 
-    setPending(true);
-    router.push(`/decide?${params.toString()}`, { scroll: false });
-    setTimeout(() => setPending(false), 600);
+    startTransition(() => router.push(`/decide?${params.toString()}`, { scroll: false }));
   };
 
   const toggle = <T,>(list: T[], value: T): T[] =>
@@ -98,7 +105,7 @@ export function DecideForm({
           originLabel: "Current location",
         }));
         setLocationState("ready");
-        setLocationMessage("Using your device location for distance and ranking.");
+        setLocationMessage("Measuring distance from where you are.");
       },
       () => {
         setLocationState("error");
@@ -108,12 +115,12 @@ export function DecideForm({
     );
   }, []);
 
-  async function useAddress() {
+  async function locateTypedAddress(): Promise<Partial<DecideFormState> | null> {
     const query = address.trim();
     if (query.length < 2) {
       setLocationState("error");
       setLocationMessage("Enter an address or neighbourhood first.");
-      return;
+      return null;
     }
     setLocationState("finding");
     setLocationMessage(null);
@@ -128,18 +135,23 @@ export function DecideForm({
       if (!response.ok || result?.latitude == null || result.longitude == null) {
         throw new Error(result?.error ?? "Could not find that address.");
       }
-      setState((current) => ({
-        ...current,
+      // The lookup's full label runs to a whole postal address; the first parts name the spot.
+      const label = (result.label ?? query).split(",").slice(0, 2).join(",").trim();
+      const located = {
         area: "",
-        originLatitude: result.latitude as number,
-        originLongitude: result.longitude as number,
-        originLabel: result.label ?? query,
-      }));
+        originLatitude: result.latitude,
+        originLongitude: result.longitude,
+        originLabel: label,
+      };
+      setState((current) => ({ ...current, ...located }));
+      setAddress("");
       setLocationState("ready");
-      setLocationMessage(`Using ${result.label ?? query} for distance and ranking.`);
+      setLocationMessage(`Measuring distance from ${label}.`);
+      return located;
     } catch (error) {
       setLocationState("error");
       setLocationMessage(error instanceof Error ? error.message : "Could not find that address.");
+      return null;
     }
   }
 
@@ -148,17 +160,17 @@ export function DecideForm({
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        void submit();
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Where are you?" hint="Your device location is used by default; choose an override below.">
+        <Field label="Where are you?" hint="Pick an area, use your device, or type an address.">
           <Select
             value={state.area}
             onChange={(event) => {
               const area = event.target.value;
               setState({ ...state, area, originLatitude: null, originLongitude: null, originLabel: area });
-              setLocationMessage(area ? `Using ${area} as your location.` : null);
+              setLocationMessage(area ? `Measuring distance from ${area}.` : null);
               setLocationState(area ? "ready" : "idle");
             }}
           >
@@ -169,19 +181,29 @@ export function DecideForm({
               </option>
             ))}
           </Select>
-          <div className="space-y-2 rounded-xl bg-surface-muted p-2.5">
+          <div className="min-w-0 space-y-2 rounded-xl bg-surface-muted p-2.5">
             <Button type="button" variant="subtle" size="sm" onClick={requestDeviceLocation} disabled={locationState === "finding"}>
               {locationState === "finding" ? <Loader2 className="size-3.5 animate-spin" /> : <Crosshair className="size-3.5" />}
               Use my device location
             </Button>
             <div className="flex gap-2">
-              <Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Or enter an address" />
-              <Button type="button" variant="outline" size="sm" onClick={useAddress} disabled={locationState === "finding" || !address.trim()}>
+              <Input
+                aria-label="Address to measure distance from"
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  if (address.trim()) void locateTypedAddress();
+                }}
+                placeholder="Or enter an address"
+              />
+              <Button type="button" variant="outline" size="sm" onClick={() => void locateTypedAddress()} disabled={locationState === "finding" || !address.trim()}>
                 <MapPin className="size-3.5" />
                 Use
               </Button>
             </div>
-            {locationMessage ? <p className={locationState === "error" ? "text-xs text-clay-800" : "text-xs text-olive-800"}>{locationMessage}</p> : null}
+            {locationMessage ? <p className={locationState === "error" ? "text-xs text-red-700" : "text-xs text-olive-800"}>{locationMessage}</p> : null}
           </div>
         </Field>
 
@@ -191,17 +213,21 @@ export function DecideForm({
               Max distance
             </span>
             <span className="text-xs font-medium">
-              {state.maxDistanceKm >= 60 ? "Any distance" : `${state.maxDistanceKm} km`}
+              {!hasOrigin || state.maxDistanceKm >= 60 ? "Any distance" : `${state.maxDistanceKm} km`}
             </span>
           </div>
           <Slider
             min={1}
             max={60}
             step={1}
-            value={[state.maxDistanceKm]}
+            value={[hasOrigin ? state.maxDistanceKm : 60]}
+            disabled={!hasOrigin}
             onValueChange={([value]) => setState({ ...state, maxDistanceKm: value })}
             aria-label="Maximum distance in kilometres"
           />
+          {hasOrigin ? null : (
+            <p className="text-xs text-ink-muted">Say where you are to limit the distance.</p>
+          )}
         </div>
       </div>
 
@@ -354,7 +380,7 @@ export function DecideForm({
         </div>
       </div>
 
-      <div className="grid gap-3 rounded-2xl bg-surface-muted p-4 sm:grid-cols-2">
+      <div className="grid gap-x-10 gap-y-3 rounded-2xl bg-surface-muted p-4 sm:grid-cols-2">
         <ToggleRow
           label="Open now"
           checked={state.openNow}
@@ -368,7 +394,7 @@ export function DecideForm({
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="submit" size="lg" className="flex-1" disabled={pending}>
+        <Button type="submit" size="lg" className="shrink-0 sm:flex-1" disabled={pending}>
           {pending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
           Find somewhere to eat
         </Button>
@@ -376,7 +402,7 @@ export function DecideForm({
           type="button"
           variant="outline"
           size="lg"
-          onClick={() => submit({ surprise: "1" })}
+          onClick={() => void submit({ surprise: "1" })}
           className="sm:w-auto"
         >
           <Sparkles className="size-4 text-clay-600" />
@@ -426,6 +452,7 @@ function Chip({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
         "rounded-full border px-3 py-1.5 text-xs font-medium transition",

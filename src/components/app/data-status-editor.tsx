@@ -1,7 +1,7 @@
 "use client";
 
 import { updatePlaceAction } from "@/app/actions/places";
-import { Alert } from "@/components/ui/alert";
+import { FormError } from "@/components/ui/form-error";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import {
@@ -13,6 +13,8 @@ import { CATEGORY_LABELS, PLACE_CATEGORIES, type PlaceCategory, type PlaceWithSt
 import type { DataQualityIssue } from "@/lib/services/data-quality";
 import { Check, ChevronDown, Loader2, MapPin, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
+import type { UpdatePlaceForm } from "@/lib/domain/schemas";
+import { runAction } from "@/lib/utils/run-action";
 import * as React from "react";
 import { CuisinePicker } from "./cuisine-picker";
 
@@ -78,26 +80,26 @@ export function DataStatusEditor({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const input: Record<string, unknown> = {};
+    const input: UpdatePlaceForm = {};
 
-    if (needs("publicRating")) input.publicRating = numberOrNull(form.get("publicRating"));
-    if (needs("publicRatingCount")) input.publicRatingCount = numberOrNull(form.get("publicRatingCount"));
+    if (needs("publicRating")) input.publicRating = valueOrNull(form.get("publicRating"));
+    if (needs("publicRatingCount")) input.publicRatingCount = valueOrNull(form.get("publicRatingCount"));
     if (needs("budget")) {
-      input.expectedSpendMin = numberOrNull(form.get("expectedSpendMin"));
-      input.expectedSpendMax = numberOrNull(form.get("expectedSpendMax"));
+      input.expectedSpendMin = valueOrNull(form.get("expectedSpendMin"));
+      input.expectedSpendMax = valueOrNull(form.get("expectedSpendMax"));
     }
     if (needs("cuisines")) input.cuisines = cuisines;
     if (needs("category")) input.category = form.get("category") as PlaceCategory;
     if (needs("address")) input.address = valueOrNull(form.get("address"));
     if (needs("mapLocation")) {
-      input.latitude = numberOrNull(form.get("latitude"));
-      input.longitude = numberOrNull(form.get("longitude"));
+      input.latitude = valueOrNull(form.get("latitude"));
+      input.longitude = valueOrNull(form.get("longitude"));
     }
 
     setPending(true);
     setError(null);
     try {
-      const result = await updatePlaceAction(place.id, input);
+      const result = await runAction(() => updatePlaceAction(place.id, input));
       if (!result.ok) {
         setError(result.error);
         return;
@@ -146,14 +148,14 @@ export function DataStatusEditor({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-medium">Complete {place.name}</p>
-          <p className="mt-0.5 text-xs text-ink-muted">Only the missing fields are shown. Your entry is protected from future provider refreshes.</p>
+          <p className="mt-0.5 text-xs text-ink-muted">Only the missing fields are shown. What you enter is kept when details are refreshed.</p>
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={pending}>
           Cancel
         </Button>
       </div>
 
-      {error ? <Alert variant="error">{error}</Alert> : null}
+      {error ? <FormError>{error}</FormError> : null}
 
       {(needs("publicRating") || needs("publicRatingCount")) ? (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -172,10 +174,10 @@ export function DataStatusEditor({
 
       {needs("budget") ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Budget from" hint="€ per person">
+          <Field label="Budget from" hint="In euro, per person.">
             <Input name="expectedSpendMin" inputMode="decimal" placeholder="e.g. 15" defaultValue={place.expectedSpendMin ?? ""} required />
           </Field>
-          <Field label="Budget to" hint="€ per person">
+          <Field label="Budget to" hint="In euro, per person.">
             <Input name="expectedSpendMax" inputMode="decimal" placeholder="e.g. 25" defaultValue={place.expectedSpendMax ?? ""} />
           </Field>
         </div>
@@ -256,18 +258,4 @@ function valueOrNull(value: FormDataEntryValue | null): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
-
-function numberOrNull(value: FormDataEntryValue | null): number | null {
-  const raw = valueOrNull(value);
-  if (raw === null) return null;
-  const parsed = Number(raw.replace(",", "."));
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function splitList(value: FormDataEntryValue | null): string[] {
-  const raw = valueOrNull(value);
-  return raw
-    ? raw.split(",").map((entry) => entry.trim()).filter(Boolean)
-    : [];
 }
