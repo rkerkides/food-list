@@ -215,6 +215,11 @@ export class Session {
       this.dialog().waitFor({ state: "hidden", timeout: 8000 }),
       this.dialog().getByRole("alert").waitFor({ timeout: 8000 }),
     ]).catch(() => undefined);
+    if (await this.dialog().isVisible()) {
+      const alert = this.dialog().getByRole("alert").first(); await this.page.waitForTimeout(400);
+      const box = await alert.boundingBox().catch(() => null); const height = this.page.viewportSize()?.height ?? 0;
+      if (box && (box.y < 0 || box.y > height - 40)) this.t.find("bad-message", "a form error appears off screen", `y=${Math.round(box.y)} of ${height}`);
+    }
     if (await this.dialog().isVisible())
       return (await this.dialog().getByRole("alert").first().innerText({ timeout: 500 }).catch(() => "")) || "(nothing shown)";
     await this.settle();

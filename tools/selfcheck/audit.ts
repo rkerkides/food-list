@@ -9,6 +9,7 @@ export async function audit(s: Session, where: string) {
     const root = document.querySelector('[role="dialog"]') ?? document.body;
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect(); const c = getComputedStyle(el);
+      if (!el.checkVisibility()) return false;
       return r.width > 1 && r.height > 1 && c.visibility !== "hidden" && c.display !== "none" && Number(c.opacity) > 0.05 && !el.closest('[aria-hidden="true"], .sr-only, .leaflet-container');
     };
     const name = (el: Element) => `<${el.tagName.toLowerCase()}> "${(el.textContent ?? "").trim().slice(0, 40)}" .${String((el as HTMLElement).className?.toString?.() ?? "").slice(0, 60)}`;

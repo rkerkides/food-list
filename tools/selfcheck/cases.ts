@@ -17,7 +17,7 @@ async function circleWith(t: Case, owner: Session, email: string, name = "Sunday
   await owner.goto("/profile");
   t.expect((await owner.main()).includes(name), "action-wrong-effect", "a new circle does not appear", "");
   await owner.page.getByLabel(`Email for ${name}`).fill(email);
-  await owner.page.getByRole("button", { name: /^(Add|Invite)$/ }).last().click();
+  await owner.page.getByRole("button", { name: /^Invite$/ }).last().click();
   await owner.page.waitForTimeout(700); await owner.settle();
   return owner.main();
 }
@@ -43,7 +43,7 @@ export const CASES: CaseSpec[] = [
   { persona: "New user", why: "finds a real venue by name and saves it", run: async (t) => {
     const s = await t.session("maria");
     await s.signUp("Maria Test", t.email("maria"));
-    const [id, name, city, phone] = sql("select provider_place_id, name, city, phone from osm_places where phone is not null and website like 'http%' and opening_hours like 'Mo-Su %' and length(name) > 8 and name ~ '^[A-Za-z ]+$' order by name limit 1").split("|");
+    const [id, name, city, phone] = sql("select provider_place_id, name, city, phone from osm_places where phone is not null and website like 'http%' and opening_hours like 'Mo-Su %' and length(name) > 8 and name ~ '^[A-Za-z ]+$' and (select count(*) from osm_places twin where twin.name ilike '%' || osm_places.name || '%') = 1 order by name limit 1").split("|");
     await s.openAdd();
     const hits = await s.search(name);
     t.expect(hits.some((h) => h.providerPlaceId === id), "text-missing", "a real venue is not found by its exact name", name);
@@ -111,7 +111,7 @@ export const CASES: CaseSpec[] = [
     await s.page.keyboard.press("Escape"); await s.page.waitForTimeout(400);
     const confirm = await s.dialog().isVisible().catch(() => false);
     if (!confirm) { await s.openLog(); t.expect((await s.field("Thoughts").inputValue()) === "Half a review", "data-lost", "closing the visit form by accident loses what was typed"); }
-    await s.page.keyboard.press("Escape"); await s.page.waitForTimeout(300);
+    await s.dialog().getByRole("button", { name: "Cancel" }).click(); await s.page.waitForTimeout(300);
     await s.openAdd(); await s.dialog().getByRole("button", { name: /manually/ }).click();
     await s.field("Name").fill("Half a place"); await s.field("Note").fill("Long note I typed");
     await s.page.mouse.click(10, 10); await s.page.waitForTimeout(500);
@@ -189,9 +189,9 @@ export const CASES: CaseSpec[] = [
     await s.goto("/decide"); await s.audit("decide"); await s.shot("decide");
     await s.goto("/decide?food=sushi"); let text = await s.main();
     t.expect(text.includes("Sushi Spot") && !text.includes("Beach Grill"), "wrong-value", "a craving does not narrow the suggestions");
-    t.expect(!/Relaxed to find matches|nothing matched/.test(text), "wrong-value", "says nothing matched although the suggestion matches exactly", text.match(/Relaxed[^.]+/)?.[0]);
+    t.expect(!/No exact match|ignore/.test(text), "wrong-value", "says nothing matched although the suggestion matches exactly", text.match(/No exact match[^.]+/)?.[0]);
     await s.goto("/decide?food=pizza"); text = await s.main();
-    t.expect(/Relaxed/.test(text), "wrong-value", "loosened a filter without saying so");
+    t.expect(/No exact match/.test(text) && text.includes("pizza"), "wrong-value", "loosened a filter without saying so");
     await s.goto("/decide?maxSpend=20"); text = await s.main(); t.expect(!text.includes("Steak House"), "wrong-value", "suggests a place over the budget");
     await s.goto("/decide?area=Nicosia&maxDistance=20"); text = await s.main();
     t.expect(text.includes("Sushi Spot") && !text.includes("Beach Grill"), "wrong-value", "distance limit is not respected", text.slice(-300));
@@ -219,6 +219,7 @@ export const CASES: CaseSpec[] = [
     await owner.goto("/places"); text = await owner.main(); t.expect(text.includes("Marios Secret"), "role-blocked", "circle members cannot see each other’s places");
     await member.goto(`/places/${ownerPlace}`); text = await member.main();
     t.expect(text.includes("Olga Secret"), "role-blocked", "a member cannot open a shared place");
+    t.expect(/Shared by Olga/.test(text) && !/Your (notes|numbers)|\bMine\b/i.test(text), "wrong-value", "a shared place presents another person’s ratings and notes as yours", text.slice(0, 300));
     t.expect(/read-only/.test(text) && !(await member.page.getByRole("button", { name: /^Log/ }).count()), "role-leak", "a read-only member is offered editing");
     await member.audit("shared place"); await member.shot("shared");
     // Strangers: page, list, image, and the owner's exact save request.
@@ -234,7 +235,7 @@ export const CASES: CaseSpec[] = [
     const image = await stranger.page.evaluate(async (id) => { const f = new FormData(); f.set("mode", "stock"); f.set("stockImage", "pizza"); return (await fetch(`/api/places/${id}/image`, { method: "POST", body: f })).status; }, ownerPlace);
     t.expect(image === 404 || image === 403, "role-leak", "a stranger can change someone’s photo", image);
     // Opt-in editing, and the way out.
-    await owner.goto("/profile"); await owner.page.getByRole("switch", { name: /Let group members edit/ }).click(); await owner.page.waitForTimeout(800);
+    await owner.goto("/profile"); await owner.page.getByRole("switch", { name: /^Let circle members edit/ }).click(); await owner.page.waitForTimeout(800);
     await member.goto(`/places/${ownerPlace}`); t.expect((await member.logVisit({ rating: 4, thoughts: "from Marios" })) === null, "role-blocked", "an allowed member cannot log a visit");
     t.expect(!(await member.page.getByRole("button", { name: "Delete", exact: true }).count()), "role-leak", "a member is offered to delete the owner’s place");
     await member.goto("/profile"); const leave = member.page.getByRole("button", { name: /^Leave/ }).first();
@@ -248,7 +249,7 @@ export const CASES: CaseSpec[] = [
     const owner = await t.session("owner"); await owner.signUp("Olga Owner", t.email("owner"));
     let text = await circleWith(t, owner, "nobody.here@selfcheck.test", "Empty table");
     t.expect(/account first|no account|invit/i.test(text), "bad-message", "inviting someone without an account says nothing useful", text.slice(0, 200));
-    await owner.page.getByLabel("Email for Empty table").fill(t.email("owner")); await owner.page.getByRole("button", { name: /^(Add|Invite)$/ }).last().click(); await owner.page.waitForTimeout(700); text = await owner.main();
+    await owner.page.getByLabel("Email for Empty table").fill(t.email("owner")); await owner.page.getByRole("button", { name: /^Invite$/ }).last().click(); await owner.page.waitForTimeout(700); text = await owner.main();
     t.expect(!/Member added/.test(text), "wrong-value", "says it added you to your own circle", text.match(/Member added[^.]*/)?.[0]);
     await owner.audit("circle"); await owner.shot("circle");
     owner.page.once("dialog", (d) => void d.accept()); await owner.page.getByRole("button", { name: /Delete circle/ }).click(); await owner.page.waitForTimeout(800);
@@ -281,7 +282,7 @@ export const CASES: CaseSpec[] = [
     await s.audit("place with long text"); await s.shot("long");
     for (const p of ["/", "/places", "/map", "/decide", "/profile"]) { await s.goto(p); await s.audit(`${p} with long text`); } await s.shot("long-profile");
     await s.goto(`/places/${id}`);
-    for (const [spend, ok] of [["€24", /€24/], ["24 euro", /€24/], ["1.234,50", null], ["abc", null], ["-5", null], ["15-20", null]] as const) {
+    for (const [spend, ok] of [["€24", /€24/], ["24 euro", /€24/], ["1.234,50", /€1,?234[.,]50/], ["abc", null], ["-5", null], ["15-20", null]] as const) {
       await s.openLog(); await s.fillVisit({ rating: 3, spend }); const error = await s.saveVisit(); const text = await s.main();
       if (error) { t.expect(!/invalid input|NaN|received|too small|too big/i.test(error) && error !== "(nothing shown)", "bad-message", "a mistyped amount shows a programmer’s error", `${spend} → ${error}`); await s.dialog().getByRole("button", { name: "Cancel" }).click(); await s.page.waitForTimeout(250); }
       else t.expect(ok ? ok.test(text) : false, "data-lost", "a mistyped amount is saved wrong without a word", `${spend} → ${text.match(/[^\n]*per person|Spend not recorded/)?.[0]}`);
@@ -300,8 +301,8 @@ export const CASES: CaseSpec[] = [
     await s.goto("/places"); const bad = await s.addManual({ name: "Bad link", maps: "javascript:alert(1)" });
     if (bad) { const href = await s.page.locator('a:has-text("Google Maps")').first().getAttribute("href"); t.expect(!/^javascript:/i.test(href ?? ""), "role-leak", "a script address is accepted as a map link", href); }
     await s.goto("/places"); await s.addManual({ name: "Twice" }); await s.goto("/places"); await s.addManual({ name: "Twice" });
-    const warned = await s.dialog().innerText().catch(() => ""); t.expect(/duplicate/i.test(warned), "action-wrong-effect", "saving the same place twice gives no warning");
-    if (/duplicate/i.test(warned)) { await s.shot("duplicate", false); await s.savePlace(); await s.goto("/places"); t.expect(((await s.main()).match(/Twice/g) ?? []).length === 2, "action-wrong-effect", "“save anyway” does not save"); }
+    const warned = await s.dialog().innerText().catch(() => ""); t.expect(/already on your list|duplicate/i.test(warned), "action-wrong-effect", "saving the same place twice gives no warning");
+    if (/already on your list|duplicate/i.test(warned)) { await s.shot("duplicate", false); await s.savePlace(); await s.goto("/places"); t.expect(((await s.main()).match(/Twice/g) ?? []).length === 2, "action-wrong-effect", "“save anyway” does not save"); }
   } },
   { persona: "Greek speaker", why: "searches in Greek, capitals and Greeklish", run: async (t) => {
     const s = await t.session("giorgos");
@@ -335,6 +336,18 @@ export const CASES: CaseSpec[] = [
     await s.goto("/login"); t.expect(s.path() === "/", "unpolished", "a signed-in person is shown the sign-in page");
     const again = await t.session("again"); t.expect(!(await again.signUp("Copy", t.email("rita"))), "role-leak", "a second account can take the same email");
     t.expect(/already exists/.test(await again.text()), "bad-message", "a used email gives no clear message"); t.expect((await again.page.getByRole("tabpanel").locator('[name="name"]').inputValue()) === "Copy", "unpolished", "a sign-up error clears the form");
+  } },
+  { persona: "Undecided diner", why: "filters, clears and searches the list; the screen must follow", run: async (t) => {
+    const s = await t.session("andreas", "desktop"); await s.signUp("Andreas Test", t.email("andreas"));
+    await s.addManual({ name: "Harbour Grill", city: "Limassol", cuisines: ["Greek"] }); await s.goto("/places"); await s.addManual({ name: "Old Town Cafe", city: "Nicosia" });
+    await s.goto("/places"); const box = s.page.getByPlaceholder("Name, dish, area…"); const list = async () => { await s.page.waitForTimeout(900); await s.settle(); return s.main(); };
+    await box.fill("grill"); let text = await list(); t.expect(text.includes("Harbour Grill") && !text.includes("Old Town Cafe"), "wrong-value", "typing in the list search does not narrow it");
+    await s.page.getByRole("button", { name: "Clear all" }).first().click(); text = await list(); await s.page.waitForTimeout(600);
+    t.expect((await box.inputValue()) === "" && (await s.main()).includes("Old Town Cafe"), "action-wrong-effect", "“Clear all” leaves the search on", s.page.url());
+    await box.fill("λεμεσός"); text = await list(); t.expect(text.includes("Harbour Grill") && !text.includes("Old Town Cafe"), "text-missing", "the saved list does not know a town by its Greek name");
+    await s.page.goBack(); text = await list(); t.expect((await box.inputValue()) === new URL(s.page.url()).searchParams.get("q") || !new URL(s.page.url()).searchParams.get("q"), "wrong-value", "the search box and the list disagree after Back", s.page.url());
+    await s.goto("/places?city=Nicosia&sort=distance"); await s.audit("places, one city"); await s.shot("one-city");
+    await s.goto("/decide?area=Nicosia"); const claims = (await s.main()).match(/[\d.]+ k?m from [\w ]+/g) ?? []; t.expect(claims.every((c) => c.includes("Nicosia")), "wrong-value", "a distance names another starting point than the one chosen", claims.join("; "));
   } },
   { persona: "Long-time user", why: "a full, realistic library at three screen sizes", run: async (t) => {
     const s = await t.session("lina", "phone"); await s.signUp("Lina Longtime", t.email("lina"));
