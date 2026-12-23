@@ -143,5 +143,7 @@ function normalizeDate(input: string): string {
     return new Date(`${input}T12:00:00.000Z`).toISOString();
   }
   const parsed = new Date(input);
-  return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+  // Refuse rather than quietly record the visit as today.
+  if (Number.isNaN(parsed.getTime())) throw new VisitError("Choose the date you went.");
+  return parsed.toISOString();
 }

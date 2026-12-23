@@ -1,3 +1,4 @@
+import { normalizeWebUrl } from "@/lib/utils/url";
 import type { Place } from "./types";
 
 type LinkablePlace = Pick<
@@ -14,13 +15,17 @@ export interface MapCoordinates {
  * Reads the coordinates embedded in shareable Google Maps place URLs. Short
  * links deliberately return null: resolving them would require a network call.
  */
-export function googleMapsCoordinatesFromUrl(value: string | null | undefined): MapCoordinates | null {
+export function googleMapsCoordinatesFromUrl(
+  value: string | null | undefined,
+  options: { pinOnly?: boolean } = {},
+): MapCoordinates | null {
   if (!value) return null;
   try {
     const url = new URL(value);
     const source = `${url.pathname}${url.search}`;
     const exactPin = source.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
-    const visibleMap = source.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    // "@lat,lng" is only where the map was centred, near the place but not on it.
+    const visibleMap = options.pinOnly ? null : source.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
     const match = exactPin ?? visibleMap;
     if (!match) return null;
 
@@ -36,7 +41,8 @@ export function googleMapsCoordinatesFromUrl(value: string | null | undefined): 
 
 /** Universal Google Maps links do not require an API key. */
 export function googleMapsPlaceUrl(place: LinkablePlace): string {
-  if (place.googleMapsUrl) return place.googleMapsUrl;
+  const saved = normalizeWebUrl(place.googleMapsUrl);
+  if (saved) return saved;
   const location = place.address ?? [place.area, place.city, "Cyprus"].filter(Boolean).join(", ");
   const query = location ? `${place.name}, ${location}` : coordinates(place) ?? place.name;
   const url = new URL("https://www.google.com/maps/search/");

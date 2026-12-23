@@ -9,6 +9,7 @@ import { PlaceActions } from "@/components/app/place-actions";
 import { EditPlaceDialog } from "@/components/app/edit-place-dialog";
 import { VenueReviewContradictions } from "@/components/app/venue-review-contradictions";
 import { LogVisitDialog } from "@/components/app/log-visit-dialog";
+import { displayUrl, normalizeWebUrl } from "@/lib/utils/url";
 import {
   HighlightsGrid,
   OrderSuggestions,
@@ -62,6 +63,7 @@ export default async function PlaceDetailPage({
     visits.find((visit) => visit.spendPerPerson != null)?.spendPerPerson ?? null;
   const osmDetails = readOsmDetails(place);
   const mapLink = googleMapsPlaceUrl(place);
+  const website = normalizeWebUrl(place.website);
   const directionsLink = googleMapsDirectionsUrl(place);
   const contradictions = reviewContradictions(place);
   const canAddToReviewQueue = linkedVenueCandidates.some((candidate) => candidate.placeId === place.id);
@@ -293,16 +295,16 @@ export default async function PlaceDetailPage({
                 </p>
               ) : null}
 
-              {place.website ? (
+              {website ? (
                 <p className="flex items-center gap-2.5 text-ink-soft">
                   <ExternalLink className="size-4 shrink-0 text-ink-muted" />
                   <a
-                    href={place.website}
+                    href={website}
                     target="_blank"
                     rel="noreferrer"
                     className="truncate hover:underline"
                   >
-                    {place.website.replace(/^https?:\/\//, "")}
+                    {displayUrl(website)}
                   </a>
                 </p>
               ) : null}

@@ -127,9 +127,11 @@ export type AddPlaceResult =
       duplicate?: { placeId: string; name: string; reason: string };
     };
 
-/** Add flows keep a generic message, except when the spend-range rule is the only problem. */
-function placeValidationError(issues: { message: string }[]) {
-  return issues.length === 1 && issues[0].message === SPEND_RANGE_MESSAGE ? SPEND_RANGE_MESSAGE : "Those details were not valid.";
+/** Names the first thing to fix. A problem inside the search result itself is not something the user can edit. */
+function placeValidationError(issues: { path: PropertyKey[]; message: string }[]) {
+  const issue = issues[0];
+  if (!issue || issue.path[0] === "result") return "That search result could not be read. Go back and choose it again.";
+  return issue.message;
 }
 
 export async function addPlaceAction(input: AddPlaceInput): Promise<AddPlaceResult> {

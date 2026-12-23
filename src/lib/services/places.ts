@@ -256,6 +256,18 @@ export async function updatePlace(
   const patch: Partial<Place> = { ...input, updatedAt: new Date().toISOString() };
   const overrides = new Set(current.overrides);
 
+  // A newly pasted map link also moves the pin, as it does when a place is added.
+  if (input.googleMapsUrl && input.googleMapsUrl !== current.googleMapsUrl && input.latitude === undefined) {
+    const located = current.latitude != null && current.longitude != null;
+    const pin = googleMapsCoordinatesFromUrl(input.googleMapsUrl, { pinOnly: located });
+    if (pin) {
+      patch.latitude = pin.latitude;
+      patch.longitude = pin.longitude;
+      overrides.add("latitude");
+      overrides.add("longitude");
+    }
+  }
+
   for (const field of OVERRIDABLE_FIELDS) {
     if (field in input && input[field as keyof UpdatePlaceInput] !== undefined) {
       overrides.add(field);

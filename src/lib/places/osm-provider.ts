@@ -3,6 +3,7 @@ import { decodeJson } from "@/lib/db/sql-client";
 import { normalizeCuisineList } from "@/lib/domain/cuisines";
 import { parseOsmOpeningHours } from "@/lib/domain/opening-hours";
 import type { PlaceCategory, PlaceSearchResult } from "@/lib/domain/types";
+import { normalizeWebUrl } from "@/lib/utils/url";
 import { normalizeCatalogText } from "./osm-catalog";
 import { osmPhotoRef } from "./osm-details";
 import { PlaceProviderError, type PlaceProvider, type PlaceSearchQuery } from "./types";
@@ -102,7 +103,7 @@ function toResult(row: OsmPlaceRow): PlaceSearchResult {
     publicRating: null,
     publicRatingCount: null,
     priceLevel: null,
-    website: row.website,
+    website: normalizeWebUrl(row.website),
     phone: row.phone,
     openingHours: parseOsmOpeningHours(row.opening_hours),
     photoRef: osmPhotoRef(tags),
